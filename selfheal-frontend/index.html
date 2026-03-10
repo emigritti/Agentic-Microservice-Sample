@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Self-Healing Agent · Auto-Correzione</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root {
+  --bg:#0a0c10; --surface:#111318; --surface2:#1a1d24; --surface3:#20242e;
+  --border:#252830; --border2:#30343e;
+  --text:#e8eaf0; --text2:#8890a4; --text3:#555c6e;
+  --accent:#4f8ef7; --accent2:#7c6af7; --green:#2dce89; --yellow:#f5a623; --red:#f74f4f;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  /* correction type colors */
+  --c-retry:#f59e0b;        /* amber — retry */
+  --c-fallback:#a259f7;     /* purple — legacy fallback */
+  --c-warehouse:#14b8a6;    /* teal — warehouse alternative */
+  --c-search:#6366f1;       /* indigo — search fallback */
+  --c-anomaly:#f97316;      /* orange — data anomaly */
+  --c-error:#f74f4f;        /* red — error */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+.app{display:grid;grid-template-rows:56px 1fr;min-height:100vh}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--c-retry);animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 6px var(--c-retry)}50%{box-shadow:0 0 16px var(--c-retry),0 0 32px var(--c-fallback)}}
+.header-right{display:flex;align-items:center;gap:12px}
+.header-badge{font-family:var(--mono);font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:4px;padding:2px 8px}
+.header-tag{font-family:var(--mono);font-size:10px;color:var(--c-retry);border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:4px;padding:2px 8px;letter-spacing:.04em}
+
+/* Layout */
+main{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 56px);overflow:hidden}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar-section{padding:14px 16px;border-bottom:1px solid var(--border)}
+.sidebar-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.api-input{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px 10px;border-radius:6px;outline:none}
+.api-input:focus{border-color:var(--accent)}
+
+/* Legend */
+.legend{display:flex;flex-direction:column;gap:4px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text2)}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* Scenario cards */
+.scenario-list{display:flex;flex-direction:column;gap:5px}
+.scenario-card{padding:10px 12px;border-radius:8px;border:1px solid var(--border2);cursor:pointer;transition:all .15s}
+.scenario-card:hover{border-color:var(--c-retry);background:rgba(245,158,11,.04)}
+.scenario-card.selected{border-color:var(--c-retry);background:rgba(245,158,11,.06)}
+.sc-head{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.sc-id{font-family:var(--mono);font-size:9px;color:var(--text3)}
+.sc-title{font-size:12px;font-weight:500;flex:1}
+.sc-mode{font-family:var(--mono);font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px;border:1px solid}
+.mode-FLAKY{color:var(--c-retry);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+.mode-LEGACY{color:var(--c-fallback);border-color:rgba(162,89,247,.4);background:rgba(162,89,247,.08)}
+.mode-PARTIAL{color:var(--c-warehouse);border-color:rgba(20,184,166,.4);background:rgba(20,184,166,.08)}
+.mode-INVALID{color:var(--c-anomaly);border-color:rgba(249,115,22,.4);background:rgba(249,115,22,.08)}
+.mode-DOWN{color:var(--c-error);border-color:rgba(247,79,79,.4);background:rgba(247,79,79,.08)}
+.sc-desc{font-size:11px;color:var(--text3);margin-top:2px;line-height:1.4}
+.sc-hint{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px;padding:3px 6px;background:var(--surface2);border-radius:4px;line-height:1.4}
+.reset-note{font-size:10px;color:var(--c-retry);margin-top:3px;font-family:var(--mono)}
+
+/* Action buttons */
+.action-row{display:flex;gap:8px}
+.run-btn{flex:1;padding:11px;border-radius:8px;border:none;cursor:pointer;font-family:var(--sans);font-size:14px;font-weight:600;background:var(--accent);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.run-btn:hover:not(:disabled){background:#6ba0f9;transform:translateY(-1px)}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.run-btn.running{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+.reset-btn{padding:9px 14px;border-radius:8px;border:1px solid rgba(245,158,11,.4);cursor:pointer;font-family:var(--mono);font-size:11px;background:rgba(245,158,11,.06);color:var(--c-retry);transition:all .15s;white-space:nowrap}
+.reset-btn:hover{background:rgba(245,158,11,.12);border-color:var(--c-retry)}
+.hint-text{text-align:center;color:var(--text3);font-size:11px;margin-top:8px}
+
+/* Content */
+.content{display:flex;flex-direction:column;overflow:hidden}
+
+/* Scenario info bar */
+.scenario-bar{padding:14px 24px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.scenario-bar-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
+.scenario-info{display:flex;align-items:flex-start;gap:12px}
+.scenario-query{font-size:13px;color:var(--text2);line-height:1.5;flex:1;padding:8px 12px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px}
+.scenario-query.empty{color:var(--text3);font-style:italic}
+
+/* Tab area */
+.tab-area{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;flex-shrink:0}
+.tab{padding:12px 18px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-1px;display:flex;align-items:center;gap:6px}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-body{flex:1;overflow-y:auto;padding:20px 24px}
+
+/* Corrections summary bar */
+.corrections-bar{background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.corr-stat{display:flex;flex-direction:column;gap:2px}
+.corr-stat-val{font-family:var(--mono);font-size:18px;font-weight:600}
+.corr-stat-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;font-family:var(--mono)}
+.corr-stat-val.red{color:var(--c-error)}
+.corr-stat-val.amber{color:var(--c-retry)}
+.corr-stat-val.green{color:var(--green)}
+.corr-divider{width:1px;height:36px;background:var(--border2);flex-shrink:0}
+
+/* Execution log */
+.exec-log{display:flex;flex-direction:column;gap:8px}
+
+/* Connector between failed and correction */
+.correction-connector{display:flex;align-items:center;gap:10px;padding:4px 0;margin:-2px 0}
+.connector-line{flex:1;height:1px;background:var(--border2)}
+.connector-label{font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 8px;border-radius:10px;border:1px solid;white-space:nowrap}
+.connector-retry{color:var(--c-retry);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+.connector-fallback{color:var(--c-fallback);border-color:rgba(162,89,247,.4);background:rgba(162,89,247,.08)}
+.connector-warehouse{color:var(--c-warehouse);border-color:rgba(20,184,166,.4);background:rgba(20,184,166,.08)}
+.connector-search{color:var(--c-search);border-color:rgba(99,102,241,.4);background:rgba(99,102,241,.08)}
+
+/* Tool card */
+.tool-card{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;overflow:hidden;animation:fadeUp .3s ease;border-left:3px solid var(--tc-color,var(--border2))}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Color variants for correction types */
+.tool-card.c-normal    {--tc-color:var(--border2)}
+.tool-card.c-error     {--tc-color:var(--c-error)}
+.tool-card.c-anomaly   {--tc-color:var(--c-anomaly)}
+.tool-card.c-retry     {--tc-color:var(--c-retry)}
+.tool-card.c-fallback  {--tc-color:var(--c-fallback)}
+.tool-card.c-warehouse {--tc-color:var(--c-warehouse)}
+.tool-card.c-search    {--tc-color:var(--c-search)}
+.tool-card.c-success   {--tc-color:var(--green)}
+
+.tool-card-header{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--border)}
+.tool-icon{font-size:15px;flex-shrink:0}
+.tool-name-label{font-weight:600;font-size:12px}
+.tool-fn{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:1px 5px}
+
+/* Correction badge */
+.correction-badge{font-family:var(--mono);font-size:9px;font-weight:600;padding:2px 6px;border-radius:3px;border:1px solid;letter-spacing:.04em;white-space:nowrap}
+.badge-retry     {color:var(--c-retry);    border-color:rgba(245,158,11,.5); background:rgba(245,158,11,.1)}
+.badge-fallback  {color:var(--c-fallback); border-color:rgba(162,89,247,.5); background:rgba(162,89,247,.1)}
+.badge-warehouse {color:var(--c-warehouse);border-color:rgba(20,184,166,.5); background:rgba(20,184,166,.1)}
+.badge-search    {color:var(--c-search);   border-color:rgba(99,102,241,.5); background:rgba(99,102,241,.1)}
+
+.tool-status-tag{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 7px;border-radius:3px}
+.tag-running {background:rgba(79,142,247,.1); color:var(--accent);   border:1px solid rgba(79,142,247,.2)}
+.tag-done    {background:rgba(45,206,137,.1); color:var(--green);    border:1px solid rgba(45,206,137,.2)}
+.tag-error   {background:rgba(247,79,79,.1);  color:var(--c-error);  border:1px solid rgba(247,79,79,.2)}
+.tag-anomaly {background:rgba(249,115,22,.1); color:var(--c-anomaly);border:1px solid rgba(249,115,22,.2)}
+.tag-retry   {background:rgba(245,158,11,.1); color:var(--c-retry);  border:1px solid rgba(245,158,11,.2)}
+.tag-fixed   {background:rgba(45,206,137,.1); color:var(--green);    border:1px solid rgba(45,206,137,.2)}
+
+.tool-card-body{display:flex;flex-direction:column}
+.tool-row{display:flex;font-family:var(--mono);font-size:10px;border-bottom:1px solid var(--border)}
+.tool-row:last-child{border-bottom:none}
+.tool-row-key{color:var(--text3);padding:5px 10px;border-right:1px solid var(--border);background:var(--surface);flex-shrink:0;width:52px}
+.tool-row-val{color:var(--text2);padding:5px 10px;word-break:break-word;line-height:1.5;flex:1}
+.tool-row-val.ok     {color:var(--green)}
+.tool-row-val.err    {color:var(--c-error)}
+.tool-row-val.anomaly{color:var(--c-anomaly)}
+
+/* Reasoning card */
+.reasoning-card{background:rgba(124,106,247,.06);border:1px solid rgba(124,106,247,.2);border-radius:8px;padding:12px 14px;animation:fadeUp .3s ease}
+.reasoning-header{font-family:var(--mono);font-size:10px;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.reasoning-text{font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap}
+
+/* Thinking bar */
+.thinking-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(79,142,247,.04);border:1px solid rgba(79,142,247,.12);border-radius:8px;color:var(--accent2);font-size:11px;font-family:var(--mono)}
+.dots{display:flex;gap:4px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--accent2);animation:bounce 1.2s ease-in-out infinite}
+.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Answer tab */
+.answer-card{max-width:760px}
+.answer-header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:10px;border:1.5px solid rgba(45,206,137,.25);background:rgba(45,206,137,.04);margin-bottom:16px}
+.answer-icon{font-size:24px}
+.answer-elapsed{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text3)}
+.answer-body{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:18px;font-size:13px;line-height:1.9;color:var(--text2);white-space:pre-wrap}
+
+/* Empty */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text3);text-align:center;padding:40px}
+.empty-icon{font-size:40px;opacity:.25}
+
+/* Utils */
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ── Costanti ───────────────────────────────────────────────────────────────────
+const CORRECTION_META = {
+  retry:             { label: '⚡ Retry',            cls: 'c-retry',     badge: 'badge-retry',     connector: 'connector-retry',     connLabel: '⚡ Avviando Retry' },
+  fallback:          { label: '↩ Legacy Fallback',  cls: 'c-fallback',  badge: 'badge-fallback',  connector: 'connector-fallback',  connLabel: '↩ Usando endpoint legacy' },
+  warehouse_fallback:{ label: '🔄 Alt. Warehouse',  cls: 'c-warehouse', badge: 'badge-warehouse', connector: 'connector-warehouse', connLabel: '🔄 Provando magazzino alternativo' },
+  search_fallback:   { label: '🔍 Ricerca Alt.',    cls: 'c-search',    badge: 'badge-search',    connector: 'connector-search',    connLabel: '🔍 Cercando via search index' },
+};
+
+const TOOL_ICONS = {
+  lookup_product: '📋', lookup_product_legacy: '🗄️', search_products: '🔍',
+  check_warehouse_stock: '🏭', get_supplier_details: '🏢', get_service_status: '🩺',
+};
+const TOOL_LABELS = {
+  lookup_product: 'Catalogo v2', lookup_product_legacy: 'Catalogo Legacy',
+  search_products: 'Ricerca Full-Text', check_warehouse_stock: 'Stock Magazzino',
+  get_supplier_details: 'Info Fornitore', get_service_status: 'Diagnosi Sistemi',
+};
+
+// ── State ──────────────────────────────────────────────────────────────────────
+const S = {
+  apiUrl: localStorage.getItem('selfhealApiUrl') || 'http://localhost:8006',
+  scenarios: [],
+  selected: null,
+  tab: 'execution',
+  running: false,
+  thinking: false,
+  events: [],      // SSE events for rendering
+  answer: null,
+  elapsed: null,
+  stats: { total: 0, errors: 0, corrections: 0 },
+  es: null,
+};
+
+function resetRun() {
+  S.thinking = false; S.events = []; S.answer = null; S.elapsed = null;
+  S.stats = { total: 0, errors: 0, corrections: 0 };
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s == null ? '—' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function fmtArgs(args) {
+  if (!args || !Object.keys(args).length) return '—';
+  return Object.entries(args).map(([k,v]) => `${k}: ${v}`).join(' · ');
+}
+
+function fmtResult(raw, isError, hasAnomaly) {
+  if (!raw) return '—';
+  try {
+    const d = JSON.parse(raw.replace(/'/g,'"').replace(/True/g,'true').replace(/False/g,'false').replace(/None/g,'null'));
+    if (d.error) return `✗ ${d.error}: ${d.message || ''}`.trim();
+    if (d.ErrorCode) return `✗ ${d.ErrorCode}: ${d.message || ''}`.trim();
+    if (d.stock_quantity !== undefined) return `Stock: ${d.stock_quantity} pz · Magazzino ${d.warehouse}`;
+    if (d.results) return `${d.count} risultati trovati · "${d.query}"`;
+    if (d.overall) return `Stato: ${d.overall} · ${d.affected_products || ''}`;
+    if (d.name && d.price !== undefined) {
+      if (d.price < 0) return `⚠ Dati anomali: price=${d.price}, supplier_id=${d.supplier_id}, active=${d.active}`;
+      return `${d.name} · €${d.price} · SKU: ${d.sku || '?'}`;
+    }
+    if (d.city) return `${d.name} · ${d.city} · Rating: ${d.rating}`;
+    return raw.substring(0, 200);
+  } catch { return raw.substring(0, 200) + (raw.length > 200 ? '…' : ''); }
+}
+
+function getResultClass(isError, hasAnomaly) {
+  if (isError) return 'err';
+  if (hasAnomaly) return 'anomaly';
+  return 'ok';
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────────
+function render() {
+  document.getElementById('root').innerHTML = buildHtml();
+  bind();
+}
+
+function buildHtml() {
+  return `<div class="app">${buildHeader()}<main>${buildSidebar()}${buildContent()}</main></div>`;
+}
+
+function buildHeader() {
+  return `<header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <span style="font-size:18px">🔧</span>
+      Self-Healing Agent
+    </div>
+    <div class="header-right">
+      <span class="header-tag">AUTO-CORREZIONE</span>
+      <span class="header-badge">Ragionamento · Retry · Fallback · Validazione</span>
+    </div>
+  </header>`;
+}
+
+function buildSidebar() {
+  const cards = S.scenarios.map(sc => {
+    const sel = S.selected?.id === sc.id ? ' selected' : '';
+    const resetNote = sc.reset_required ? `<div class="reset-note">↻ richiede reset prima della demo</div>` : '';
+    return `<div class="scenario-card${sel}" data-id="${sc.id}">
+      <div class="sc-head">
+        <span class="sc-id">${esc(sc.id)}</span>
+        <span class="sc-title">${esc(sc.title)}</span>
+        <span class="sc-mode mode-${sc.failure_mode}">${sc.failure_mode}</span>
+      </div>
+      <div class="sc-desc">${esc(sc.description)}</div>
+      <div class="sc-hint">${esc(sc.hint)}</div>
+      ${resetNote}
+    </div>`;
+  }).join('');
+
+  const scenarioList = S.scenarios.length === 0
+    ? `<div style="color:var(--text3);font-size:12px">Caricamento... <span style="color:var(--accent);cursor:pointer" id="reloadBtn">↻ riprova</span></div>`
+    : `<div class="scenario-list">${cards}</div>`;
+
+  const canRun = !!S.selected && !S.running;
+  const needsReset = S.selected?.reset_required;
+  const btnContent = S.running ? `<div class="spinner"></div> Agente in esecuzione...` : `▶ Esegui Scenario`;
+
+  return `<aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Agent URL</div>
+      <input class="api-input" id="apiUrl" type="text" value="${esc(S.apiUrl)}"/>
+    </div>
+    <div class="sidebar-section" style="flex:1">
+      <div class="sidebar-label">Scenari di test</div>
+      ${scenarioList}
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Legenda correzioni</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--c-error)"></div>Errore API (503/404)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--c-anomaly)"></div>Dati anomali/corrotti</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--c-retry)"></div>⚡ Retry stesso endpoint</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--c-fallback)"></div>↩ Fallback endpoint legacy</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--c-warehouse)"></div>🔄 Magazzino alternativo</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--c-search)"></div>🔍 Ricerca alternativa</div>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="action-row">
+        <button class="run-btn ${S.running?'running':''}" id="runBtn" ${!canRun?'disabled':''}>${btnContent}</button>
+        ${needsReset ? `<button class="reset-btn" id="resetBtn">↻ Reset</button>` : ''}
+      </div>
+      ${!S.selected && !S.running ? `<div class="hint-text">Seleziona uno scenario</div>` : ''}
+      ${needsReset && !S.running ? `<div class="hint-text" style="color:var(--c-retry)">Clicca Reset per vedere il retry</div>` : ''}
+    </div>
+  </aside>`;
+}
+
+function buildContent() {
+  const q = S.selected?.query || '';
+  const qEl = q
+    ? `<div class="scenario-query">${esc(q)}</div>`
+    : `<div class="scenario-query empty">— seleziona uno scenario —</div>`;
+
+  return `<div class="content">
+    <div class="scenario-bar">
+      <div class="scenario-bar-label">Query scenario attivo</div>
+      <div class="scenario-info">${qEl}</div>
+    </div>
+    <div class="tab-area">
+      ${buildTabs()}
+      <div class="tab-body">
+        ${S.tab === 'execution' ? buildExecutionTab() : buildAnswerTab()}
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildTabs() {
+  const cnt = S.events.length > 0 ? ` <span style="font-family:var(--mono);font-size:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:1px 6px;color:var(--text3)">${S.events.length}</span>` : '';
+  return `<div class="tabs">
+    <div class="tab ${S.tab==='execution'?'active':''}" data-tab="execution">Esecuzione Agente${cnt}</div>
+    <div class="tab ${S.tab==='answer'?'active':''}" data-tab="answer">Risposta${S.answer?' ✓':''}</div>
+  </div>`;
+}
+
+function buildExecutionTab() {
+  if (S.events.length === 0 && !S.running) {
+    return `<div class="empty">
+      <div class="empty-icon">🔧</div>
+      <p style="font-size:15px">Seleziona uno scenario e avvia l'esecuzione</p>
+      <p>L'agente si auto-corregger&agrave; in caso di errori API</p>
+      <p style="font-family:var(--mono);font-size:11px;margin-top:8px;color:var(--text3)">
+        ⚡ retry &nbsp; ↩ fallback &nbsp; 🔄 warehouse alt. &nbsp; 🔍 search
+      </p>
+    </div>`;
+  }
+
+  // Stats bar (shown after completion)
+  let statsBar = '';
+  if (!S.running && S.events.length > 0) {
+    const { total, errors, corrections } = S.stats;
+    statsBar = `<div class="corrections-bar">
+      <div class="corr-stat"><div class="corr-stat-val">${total}</div><div class="corr-stat-lbl">Tool calls</div></div>
+      <div class="corr-divider"></div>
+      <div class="corr-stat"><div class="corr-stat-val red">${errors}</div><div class="corr-stat-lbl">Errori rilevati</div></div>
+      <div class="corr-divider"></div>
+      <div class="corr-stat"><div class="corr-stat-val amber">${corrections}</div><div class="corr-stat-lbl">Auto-correzioni</div></div>
+      <div class="corr-divider"></div>
+      <div class="corr-stat"><div class="corr-stat-val green">${errors > 0 && corrections > 0 ? '✓' : errors === 0 ? '✓' : '✗'}</div><div class="corr-stat-lbl">Esito finale</div></div>
+    </div>`;
+  }
+
+  const cards = [];
+  let lastWasError = false;
+
+  for (const ev of S.events) {
+    if (ev.type === 'reasoning') {
+      cards.push(`<div class="reasoning-card">
+        <div class="reasoning-header">🧠 Ragionamento Agente</div>
+        <div class="reasoning-text">${esc(ev.text)}</div>
+      </div>`);
+      lastWasError = false;
+    }
+    else if (ev.type === 'tool_start') {
+      const ct = ev.correction_type;
+      const meta = ct ? CORRECTION_META[ct] : null;
+
+      // Connector before correction cards (shows what strategy is being applied)
+      if (ct && meta && lastWasError) {
+        cards.push(`<div class="correction-connector">
+          <div class="connector-line"></div>
+          <div class="connector-label ${meta.connector}">${meta.connLabel}</div>
+          <div class="connector-line"></div>
+        </div>`);
+      }
+
+      const cardCls = ct ? `c-${ct.replace('_','-')}` : 'c-normal';
+      const corrBadge = meta ? `<span class="correction-badge ${meta.badge}">${meta.label}</span>` : '';
+      const attBadge = ev.attempt_number > 1 ? `<span style="font-family:var(--mono);font-size:9px;color:var(--text3)">#${ev.attempt_number}</span>` : '';
+      const statusTag = `<span class="tool-status-tag ${ct ? 'tag-retry' : 'tag-running'}">⟳ ${ct ? 'correzione' : 'esecuzione'}</span>`;
+
+      cards.push(`<div class="tool-card ${cardCls}">
+        <div class="tool-card-header">
+          <span class="tool-icon">${TOOL_ICONS[ev.tool] || '⚙️'}</span>
+          <span class="tool-name-label">${TOOL_LABELS[ev.tool] || ev.tool}</span>
+          <span class="tool-fn">${ev.tool}</span>
+          ${corrBadge}${attBadge}
+          ${statusTag}
+        </div>
+        <div class="tool-card-body">
+          <div class="tool-row">
+            <div class="tool-row-key">input</div>
+            <div class="tool-row-val">${esc(fmtArgs(ev.args))}</div>
+          </div>
+        </div>
+      </div>`);
+      lastWasError = false;
+    }
+    else if (ev.type === 'tool_done') {
+      const ct = ev.correction_type;
+      const meta = ct ? CORRECTION_META[ct] : null;
+      const isErr = ev.is_error;
+      const hasAnom = ev.has_anomaly;
+      const corrBadge = meta ? `<span class="correction-badge ${meta.badge}">${meta.label}</span>` : '';
+
+      let cardCls, statusTag;
+      if (isErr) {
+        cardCls = 'c-error';
+        statusTag = `<span class="tool-status-tag tag-error">✗ errore</span>`;
+        lastWasError = true;
+      } else if (hasAnom) {
+        cardCls = 'c-anomaly';
+        statusTag = `<span class="tool-status-tag tag-anomaly">⚠ anomalia</span>`;
+        lastWasError = true;
+      } else if (ct) {
+        cardCls = 'c-success';
+        statusTag = `<span class="tool-status-tag tag-fixed">✓ recuperato</span>`;
+        lastWasError = false;
+      } else {
+        cardCls = 'c-success';
+        statusTag = `<span class="tool-status-tag tag-done">✓ completato</span>`;
+        lastWasError = false;
+      }
+
+      const resultStr = fmtResult(ev.result, isErr, hasAnom);
+      const valCls = getResultClass(isErr, hasAnom);
+
+      cards.push(`<div class="tool-card ${cardCls}">
+        <div class="tool-card-header">
+          <span class="tool-icon">${TOOL_ICONS[ev.tool] || '⚙️'}</span>
+          <span class="tool-name-label">${TOOL_LABELS[ev.tool] || ev.tool}</span>
+          <span class="tool-fn">${ev.tool}</span>
+          ${corrBadge}
+          ${statusTag}
+        </div>
+        <div class="tool-card-body">
+          <div class="tool-row">
+            <div class="tool-row-key">output</div>
+            <div class="tool-row-val ${valCls}">${esc(resultStr)}</div>
+          </div>
+        </div>
+      </div>`);
+    }
+  }
+
+  const thinking = S.thinking ? `<div class="thinking-bar">
+    <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    Claude sta analizzando l'errore e pianificando la strategia correttiva...
+  </div>` : '';
+
+  return `<div class="exec-log">${statsBar}${cards.join('')}${thinking}</div>`;
+}
+
+function buildAnswerTab() {
+  if (!S.answer) {
+    return `<div class="empty"><div class="empty-icon">📄</div><p>La risposta apparirà qui al termine</p></div>`;
+  }
+  const elapsed = S.elapsed ? `${(S.elapsed / 1000).toFixed(1)}s` : '—';
+
+  // Format the answer with markdown-like styling
+  const formatted = esc(S.answer)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/✓/g, '<span style="color:var(--green)">✓</span>')
+    .replace(/⚡/g, '<span style="color:var(--c-retry)">⚡</span>')
+    .replace(/⚠/g, '<span style="color:var(--yellow)">⚠</span>')
+    .replace(/✗/g, '<span style="color:var(--c-error)">✗</span>')
+    .replace(/📋/g, '<span>📋</span>');
+
+  return `<div class="answer-card">
+    <div class="answer-header">
+      <span class="answer-icon">🔧</span>
+      <div>
+        <div style="font-size:15px;font-weight:600">Report agente</div>
+        <div style="font-size:11px;color:var(--green);margin-top:2px">${S.stats.corrections} auto-correzione${S.stats.corrections !== 1 ? 'i' : ''} applicata${S.stats.corrections !== 1 ? '' : ''}</div>
+      </div>
+      <span class="answer-elapsed">⏱ ${elapsed}</span>
+    </div>
+    <div class="answer-body">${formatted}</div>
+  </div>`;
+}
+
+// ── Event handlers ─────────────────────────────────────────────────────────────
+function bind() {
+  const apiInput = document.getElementById('apiUrl');
+  if (apiInput) apiInput.addEventListener('change', () => {
+    S.apiUrl = apiInput.value.trim();
+    localStorage.setItem('selfhealApiUrl', S.apiUrl);
+  });
+
+  const reloadBtn = document.getElementById('reloadBtn');
+  if (reloadBtn) reloadBtn.addEventListener('click', loadScenarios);
+
+  document.querySelectorAll('.scenario-card').forEach(el =>
+    el.addEventListener('click', () => {
+      S.selected = S.scenarios.find(s => s.id === el.dataset.id) || null;
+      if (!S.running) resetRun();
+      render();
+    })
+  );
+
+  document.querySelectorAll('.tab').forEach(el =>
+    el.addEventListener('click', () => { S.tab = el.dataset.tab; render(); })
+  );
+
+  const runBtn = document.getElementById('runBtn');
+  if (runBtn) runBtn.addEventListener('click', runAgent);
+
+  const resetBtn = document.getElementById('resetBtn');
+  if (resetBtn) resetBtn.addEventListener('click', resetDemo);
+}
+
+// ── SSE execution ──────────────────────────────────────────────────────────────
+function runAgent() {
+  if (!S.selected || S.running) return;
+  if (S.es) { S.es.close(); S.es = null; }
+
+  S.running = true;
+  S.tab = 'execution';
+  resetRun();
+  render();
+
+  const url = `${S.apiUrl}/query/stream?q=${encodeURIComponent(S.selected.query)}`;
+  const es = new EventSource(url);
+  S.es = es;
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start' || ev.type === 'thinking') {
+      S.thinking = true; render();
+    }
+    else if (ev.type === 'reasoning') {
+      S.thinking = false;
+      if (ev.text?.trim()) S.events.push(ev);
+      render();
+    }
+    else if (ev.type === 'tool_start') {
+      S.thinking = false;
+      S.stats.total += 1;
+      if (ev.correction_type) S.stats.corrections += 1;
+      S.events.push(ev);
+      render();
+    }
+    else if (ev.type === 'tool_done') {
+      if (ev.is_error || ev.has_anomaly) S.stats.errors += 1;
+      // Replace last tool_start for same tool
+      const idx = [...S.events].map(e2 => e2.tool).lastIndexOf(ev.tool);
+      if (idx !== -1 && S.events[idx].type === 'tool_start') {
+        // Keep tool_start in log but add done event after it
+        S.events.push({ ...ev, correction_type: S.events[idx].correction_type });
+      } else {
+        S.events.push(ev);
+      }
+      render();
+    }
+    else if (ev.type === 'complete') {
+      S.running = false; S.thinking = false;
+      S.elapsed = ev.elapsed_ms;
+      S.answer = ev.answer || '';
+      es.close(); S.es = null;
+      render();
+      if (ev.answer) setTimeout(() => { S.tab = 'answer'; render(); }, 1000);
+    }
+    else if (ev.type === 'error') {
+      S.running = false; S.thinking = false;
+      S.events.push({ type: 'reasoning', text: `❌ Errore: ${ev.message}` });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+
+  es.onerror = () => {
+    if (S.running) {
+      S.running = false; S.thinking = false;
+      S.events.push({ type: 'reasoning', text: '❌ Connessione SSE interrotta' });
+      es.close(); S.es = null; render();
+    }
+  };
+}
+
+// ── Reset demo ────────────────────────────────────────────────────────────────
+async function resetDemo() {
+  try {
+    const r = await fetch(`${S.apiUrl}/admin/reset`, { method: 'POST' });
+    const d = await r.json();
+    resetRun();
+    render();
+    // Brief flash message
+    const btn = document.getElementById('resetBtn');
+    if (btn) { btn.textContent = '✓ Resettato'; setTimeout(() => render(), 1200); }
+  } catch (e) {
+    console.error('Reset failed:', e);
+  }
+}
+
+// ── Load scenarios ────────────────────────────────────────────────────────────
+async function loadScenarios() {
+  try {
+    const r = await fetch(`${S.apiUrl}/scenarios`);
+    const d = await r.json();
+    S.scenarios = d.scenarios || [];
+    render();
+  } catch (e) {
+    console.error('Load scenarios failed:', e);
+  }
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+resetRun();
+render();
+loadScenarios();
+</script>
+</body>
+</html>

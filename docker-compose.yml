@@ -1,0 +1,291 @@
+version: "3.9"
+
+services:
+
+  # Container 1: Mock API (servizi downstream simulati) - porta 8001
+  mock-api:
+    build:
+      context: ./mock-api
+    container_name: mock-api
+    ports:
+      - "8001:8001"
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Container 2: Agent Service (LangChain + Claude) - porta 8000
+  agent-service:
+    build:
+      context: ./agent-service
+    container_name: agent-service
+    ports:
+      - "8000:8000"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - MOCK_API_URL=http://mock-api:8001
+    depends_on:
+      mock-api:
+        condition: service_healthy
+    networks:
+      - poc-net
+
+  # Container 3: Frontend (SPA nginx) - porta 3000
+  frontend:
+    build:
+      context: ./frontend
+    container_name: frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - agent-service
+    networks:
+      - poc-net
+
+  # Container 4: Refund Agent (Task Decomposition demo) - porta 8002
+  refund-agent:
+    build:
+      context: ./refund-agent
+    container_name: refund-agent
+    ports:
+      - "8002:8002"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Container 5: Refund Frontend (SPA nginx) - porta 3001
+  refund-frontend:
+    build:
+      context: ./refund-frontend
+    container_name: refund-frontend
+    ports:
+      - "3001:80"
+    depends_on:
+      - refund-agent
+    networks:
+      - poc-net
+
+  # Container 6: Self-Heal Mock API (fault injection controllata) - porta 8005
+  selfheal-mock-api:
+    build:
+      context: ./selfheal-mock-api
+    container_name: selfheal-mock-api
+    ports:
+      - "8005:8005"
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Container 7: Self-Heal Agent (auto-correzione) - porta 8006
+  selfheal-agent:
+    build:
+      context: ./selfheal-agent
+    container_name: selfheal-agent
+    ports:
+      - "8006:8006"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - SELFHEAL_API_URL=http://selfheal-mock-api:8005
+    depends_on:
+      selfheal-mock-api:
+        condition: service_healthy
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8006/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Container 8: Self-Heal Frontend (SPA nginx) - porta 3003
+  selfheal-frontend:
+    build:
+      context: ./selfheal-frontend
+    container_name: selfheal-frontend
+    ports:
+      - "3003:80"
+    depends_on:
+      - selfheal-agent
+    networks:
+      - poc-net
+
+  # Container 9: Enterprise Mock API (4 sistemi aziendali) - porta 8003
+  enterprise-mock-api:
+    build:
+      context: ./enterprise-mock-api
+    container_name: enterprise-mock-api
+    ports:
+      - "8003:8003"
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Container 10: Enterprise Agent (Smart Tool Selection) - porta 8004
+  enterprise-agent:
+    build:
+      context: ./enterprise-agent
+    container_name: enterprise-agent
+    ports:
+      - "8004:8004"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - ENTERPRISE_API_URL=http://enterprise-mock-api:8003
+    depends_on:
+      enterprise-mock-api:
+        condition: service_healthy
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Container 11: Enterprise Frontend (SPA nginx) - porta 3002
+  enterprise-frontend:
+    build:
+      context: ./enterprise-frontend
+    container_name: enterprise-frontend
+    ports:
+      - "3002:80"
+    depends_on:
+      - enterprise-agent
+    networks:
+      - poc-net
+
+  # Container 12: Audit Mock API (gestione note spese) - porta 8007
+  audit-mock-api:
+    build:
+      context: ./audit-mock-api
+    container_name: audit-mock-api
+    ports:
+      - "8007:8007"
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8007/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Container 13: Audit Agent (Extended Thinking + Audit Trail) - porta 8008
+  audit-agent:
+    build:
+      context: ./audit-agent
+    container_name: audit-agent
+    ports:
+      - "8008:8008"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - AUDIT_API_URL=http://audit-mock-api:8007
+    depends_on:
+      audit-mock-api:
+        condition: service_healthy
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8008/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Container 14: Audit Frontend (SPA nginx) - porta 3004
+  audit-frontend:
+    build:
+      context: ./audit-frontend
+    container_name: audit-frontend
+    ports:
+      - "3004:80"
+    depends_on:
+      - audit-agent
+    networks:
+      - poc-net
+
+  # Dashboard: punto di accesso centralizzato a tutti i PoC - porta 3006
+  dashboard:
+    build:
+      context: ./dashboard
+    container_name: dashboard
+    ports:
+      - "3006:80"
+    networks:
+      - poc-net
+
+  # Container 15: HITL Mock API (endpoint a vari livelli di rischio) - porta 8009
+  hitl-mock-api:
+    build:
+      context: ./hitl-mock-api
+    container_name: hitl-mock-api
+    ports:
+      - "8009:8009"
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8009/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Container 16: HITL Agent (Guardrails + Human-in-the-Loop) - porta 8010
+  hitl-agent:
+    build:
+      context: ./hitl-agent
+    container_name: hitl-agent
+    ports:
+      - "8010:8010"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - MOCK_API_URL=http://hitl-mock-api:8009
+    depends_on:
+      hitl-mock-api:
+        condition: service_healthy
+    networks:
+      - poc-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Container 17: HITL Frontend (SPA nginx) - porta 3005
+  hitl-frontend:
+    build:
+      context: ./hitl-frontend
+    container_name: hitl-frontend
+    ports:
+      - "3005:80"
+    depends_on:
+      - hitl-agent
+    networks:
+      - poc-net
+
+networks:
+  poc-net:
+    driver: bridge

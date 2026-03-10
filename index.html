@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Customer Profile Agent · POC</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+  :root {
+    --bg:#0a0c10;--surface:#111318;--surface2:#1a1d24;--border:#252830;--border2:#30343e;
+    --text:#e8eaf0;--text2:#8890a4;--text3:#555c6e;--accent:#4f8ef7;--accent2:#7c6af7;
+    --green:#2dce89;--yellow:#f5a623;--red:#f74f4f;
+    --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+  .app{display:grid;grid-template-rows:56px 1fr;min-height:100vh}
+  header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+  .logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  .header-badge{font-family:var(--mono);font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:4px;padding:2px 8px}
+  main{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 56px);overflow:hidden}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+  .sidebar-section{padding:20px;border-bottom:1px solid var(--border)}
+  .sidebar-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px}
+  .api-url-input{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:6px;outline:none}
+  .api-url-input:focus{border-color:var(--accent)}
+  .customer-list{display:flex;flex-direction:column;gap:6px}
+  .customer-card{padding:12px;border-radius:8px;border:1px solid var(--border2);cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:4px}
+  .customer-card:hover{border-color:var(--accent);background:rgba(79,142,247,.05)}
+  .customer-card.selected{border-color:var(--accent);background:rgba(79,142,247,.08)}
+  .customer-card-name{font-weight:500;font-size:14px}
+  .customer-card-meta{display:flex;align-items:center;gap:8px}
+  .customer-id{font-family:var(--mono);font-size:11px;color:var(--text3)}
+  .segment-badge{font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 6px;border-radius:3px;letter-spacing:.05em}
+  .seg-PREMIUM{background:rgba(79,142,247,.15);color:var(--accent)}
+  .seg-VIP{background:rgba(124,106,247,.15);color:var(--accent2)}
+  .seg-STANDARD{background:rgba(136,144,164,.15);color:var(--text2)}
+  .run-btn{width:100%;padding:12px;border-radius:8px;border:none;cursor:pointer;font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.02em;background:var(--accent);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+  .run-btn:hover:not(:disabled){background:#6ba0f9;transform:translateY(-1px)}
+  .run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .run-btn.loading{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+  .content{display:flex;flex-direction:column;overflow:hidden}
+  .tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;flex-shrink:0}
+  .tab{padding:16px 20px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-1px}
+  .tab:hover{color:var(--text2)}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .tab-content{flex:1;overflow-y:auto;padding:24px}
+  .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:16px;color:var(--text3)}
+  .empty-state-icon{font-size:48px;opacity:.3}
+  .empty-state p{font-size:15px}
+  .steps-container{display:flex;flex-direction:column;gap:0}
+  .step-item{display:flex;gap:16px;padding:0 0 20px;animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .step-timeline{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:32px}
+  .step-dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:500;flex-shrink:0;border:1px solid}
+  .step-dot.completed{background:rgba(45,206,137,.1);border-color:var(--green);color:var(--green)}
+  .step-dot.loading{background:rgba(79,142,247,.1);border-color:var(--accent);color:var(--accent);animation:pulse 1.5s infinite}
+  .step-dot.error{background:rgba(247,79,79,.1);border-color:var(--red);color:var(--red)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .step-line{flex:1;width:1px;background:var(--border2);margin:4px 0}
+  .step-body{flex:1;min-width:0}
+  .step-header{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding-top:4px}
+  .step-tool-name{font-family:var(--mono);font-size:12px;font-weight:500;color:var(--accent);background:rgba(79,142,247,.1);padding:3px 8px;border-radius:4px;border:1px solid rgba(79,142,247,.2)}
+  .step-status-label{font-size:11px;color:var(--text3)}
+  .step-details{background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .step-details-row{display:grid;grid-template-columns:80px 1fr;border-bottom:1px solid var(--border)}
+  .step-details-row:last-child{border-bottom:none}
+  .step-details-key{font-family:var(--mono);font-size:11px;color:var(--text3);padding:8px 12px;border-right:1px solid var(--border);background:var(--surface)}
+  .step-details-val{font-family:var(--mono);font-size:11px;color:var(--text2);padding:8px 12px;word-break:break-all;max-height:120px;overflow-y:auto}
+  .step-details-val.success{color:var(--green)}
+  .step-details-val.error-val{color:var(--red)}
+  .step-details-val.fallback{color:var(--yellow)}
+  .profile-container{max-width:800px}
+  .profile-header{display:flex;align-items:center;gap:16px;margin-bottom:24px;padding:20px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)}
+  .profile-avatar{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600}
+  .profile-title{font-size:18px;font-weight:600}
+  .profile-subtitle{font-size:13px;color:var(--text2);font-family:var(--mono)}
+  .profile-content{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;white-space:pre-wrap;font-family:var(--sans);font-size:14px;line-height:1.8;color:var(--text);word-break:break-word}
+  .stats-bar{display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+  .stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;flex:1;min-width:120px}
+  .stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;font-family:var(--mono);margin-bottom:4px}
+  .stat-value{font-size:22px;font-weight:600}
+  .stat-value.accent{color:var(--accent)}
+  .stat-value.green{color:var(--green)}
+  .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const state={apiUrl:localStorage.getItem('apiUrl')||'http://localhost:8000',customers:[],selectedCustomer:null,activeTab:'steps',isRunning:false,steps:[],profile:null,stats:null};
+function render(){document.getElementById('root').innerHTML=`<div class="app">${renderHeader()}<main>${renderSidebar()}${renderContent()}</main></div>`;attachHandlers()}
+function renderHeader(){return`<header><div class="logo"><div class="logo-dot"></div>Customer Profile Agent</div><span class="header-badge">POC · FastAPI + LangChain + Claude</span></header>`}
+function renderSidebar(){
+  const items=state.customers.map(c=>`<div class="customer-card ${state.selectedCustomer?.id===c.id?'selected':''}" data-id="${c.id}"><div class="customer-card-name">${c.name}</div><div class="customer-card-meta"><span class="customer-id">${c.id}</span><span class="segment-badge seg-${c.segment}">${c.segment}</span></div></div>`).join('');
+  const btn=state.isRunning?`<div class="spinner"></div> Agente in esecuzione...`:`▶ Analizza Profilo`;
+  return`<aside class="sidebar"><div class="sidebar-section"><div class="sidebar-label">Agent Service URL</div><input class="api-url-input" id="apiUrlInput" type="text" value="${state.apiUrl}" placeholder="http://localhost:8000"/></div><div class="sidebar-section"><div class="sidebar-label">Clienti disponibili</div>${state.customers.length===0?`<div style="color:var(--text3);font-size:13px">Nessun cliente caricato.<br><span style="color:var(--accent);cursor:pointer" id="loadBtn">Carica lista →</span></div>`:`<div class="customer-list">${items}</div>`}</div><div class="sidebar-section"><button class="run-btn ${state.isRunning?'loading':''}" id="runBtn" ${!state.selectedCustomer||state.isRunning?'disabled':''}>${btn}</button>${!state.selectedCustomer?`<div style="text-align:center;color:var(--text3);font-size:12px;margin-top:8px">Seleziona un cliente</div>`:''}</div></aside>`;
+}
+function renderContent(){
+  const tabs=`<div class="tabs"><div class="tab ${state.activeTab==='steps'?'active':''}" data-tab="steps">Reasoning Steps</div><div class="tab ${state.activeTab==='profile'?'active':''}" data-tab="profile">Profilo Cliente</div></div>`;
+  return`<div class="content">${tabs}<div class="tab-content">${state.activeTab==='steps'?renderSteps():renderProfile()}</div></div>`;
+}
+function renderSteps(){
+  if(!state.steps.length&&!state.isRunning)return`<div class="empty-state"><div class="empty-state-icon">🤖</div><p>Seleziona un cliente e avvia l'analisi</p></div>`;
+  const html=state.steps.map((s,i)=>{
+    const isLast=i===state.steps.length-1;
+    const dc=s.status==='done'?'completed':s.status==='error'?'error':'loading';
+    const oc=s.status==='error'?'error-val':s.hasFallback?'fallback':'success';
+    return`<div class="step-item"><div class="step-timeline"><div class="step-dot ${dc}">${i+1}</div>${!isLast||state.isRunning?'<div class="step-line"></div>':''}</div><div class="step-body"><div class="step-header"><span class="step-tool-name">${s.tool}</span><span class="step-status-label">${s.status==='done'?'✓ completato':s.status==='error'?'✗ errore':'⟳ in corso...'}</span></div><div class="step-details"><div class="step-details-row"><div class="step-details-key">input</div><div class="step-details-val">${JSON.stringify(s.input)}</div></div><div class="step-details-row"><div class="step-details-key">output</div><div class="step-details-val ${oc}">${s.outputPreview}</div></div></div></div></div>`;
+  }).join('');
+  const pending=state.isRunning?`<div class="step-item"><div class="step-timeline"><div class="step-dot loading">…</div></div><div class="step-body"><div class="step-header"><span class="step-tool-name">in attesa...</span></div></div></div>`:'';
+  return`<div class="steps-container">${html}${pending}</div>`;
+}
+function renderProfile(){
+  if(!state.profile)return`<div class="empty-state"><div class="empty-state-icon">📋</div><p>Il profilo apparirà qui al termine dell'analisi</p></div>`;
+  const c=state.selectedCustomer;
+  const ini=c?c.name.split(' ').map(n=>n[0]).join(''):'??';
+  const s=state.stats||{};
+  return`<div class="profile-container"><div class="stats-bar"><div class="stat-card"><div class="stat-label">Tool Calls</div><div class="stat-value accent">${s.totalSteps??'—'}</div></div><div class="stat-card"><div class="stat-label">Tempo totale</div><div class="stat-value accent">${s.elapsed?s.elapsed+'s':'—'}</div></div><div class="stat-card"><div class="stat-label">Stato</div><div class="stat-value green">✓ completato</div></div></div><div class="profile-header"><div class="profile-avatar">${ini}</div><div><div class="profile-title">${c?.name??'Cliente'}</div><div class="profile-subtitle">${c?.id??''} · ${c?.segment??''}</div></div></div><div class="profile-content">${escHtml(state.profile)}</div></div>`;
+}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function attachHandlers(){
+  const ai=document.getElementById('apiUrlInput');
+  if(ai)ai.addEventListener('change',()=>{state.apiUrl=ai.value.trim();localStorage.setItem('apiUrl',state.apiUrl)});
+  const lb=document.getElementById('loadBtn');
+  if(lb)lb.addEventListener('click',loadCustomers);
+  document.querySelectorAll('.customer-card').forEach(c=>c.addEventListener('click',()=>{state.selectedCustomer=state.customers.find(x=>x.id===c.dataset.id)||null;render()}));
+  document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{state.activeTab=t.dataset.tab;render()}));
+  const rb=document.getElementById('runBtn');
+  if(rb)rb.addEventListener('click',runAgent);
+}
+async function loadCustomers(){
+  try{const r=await fetch(`${state.apiUrl}/customers`);const d=await r.json();state.customers=d.customers||[];render()}
+  catch(e){alert('Impossibile raggiungere l\'agent service.\n'+e.message)}
+}
+async function runAgent(){
+  if(!state.selectedCustomer||state.isRunning)return;
+  state.isRunning=true;state.steps=[];state.profile=null;state.stats=null;state.activeTab='steps';render();
+  try{
+    const r=await fetch(`${state.apiUrl}/profile`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customer_id:state.selectedCustomer.id})});
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||'Errore')}
+    const d=await r.json();
+    state.steps=(d.steps||[]).map(s=>({tool:s.tool,input:s.input,outputPreview:JSON.stringify(s.output).substring(0,200)+(JSON.stringify(s.output).length>200?'...':''),hasFallback:s.output?.fallback===true,status:s.output?.error&&!s.output?.fallback?'error':'done'}));
+    state.profile=d.profile;state.stats={totalSteps:d.total_tools_called,elapsed:d.elapsed_seconds};
+  }catch(e){state.steps.push({tool:'ERROR',input:{},outputPreview:e.message,status:'error'})}
+  finally{state.isRunning=false;render();if(state.profile)setTimeout(()=>{state.activeTab='profile';render()},800)}
+}
+render();loadCustomers();
+</script>
+</body>
+</html>

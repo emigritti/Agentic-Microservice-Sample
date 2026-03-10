@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Refund Agent · Task Decomposition</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root {
+  --bg:#0a0c10; --surface:#111318; --surface2:#1a1d24; --surface3:#20242e;
+  --border:#252830; --border2:#30343e;
+  --text:#e8eaf0; --text2:#8890a4; --text3:#555c6e;
+  --accent:#4f8ef7; --accent2:#7c6af7; --green:#2dce89; --yellow:#f5a623; --red:#f74f4f;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+.app{display:grid;grid-template-rows:56px 1fr;min-height:100vh}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+.logo-icon{font-size:18px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 6px var(--accent)}50%{box-shadow:0 0 16px var(--accent),0 0 32px var(--accent2)}}
+.header-right{display:flex;align-items:center;gap:12px}
+.header-badge{font-family:var(--mono);font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:4px;padding:2px 8px}
+.header-tag{font-family:var(--mono);font-size:10px;color:var(--accent2);border:1px solid rgba(124,106,247,.3);background:rgba(124,106,247,.08);border-radius:4px;padding:2px 8px;letter-spacing:.04em}
+
+/* Layout */
+main{display:grid;grid-template-columns:280px 1fr;height:calc(100vh - 56px);overflow:hidden}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar-section{padding:14px 16px;border-bottom:1px solid var(--border)}
+.sidebar-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.api-input{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px 10px;border-radius:6px;outline:none}
+.api-input:focus{border-color:var(--accent)}
+
+/* Scenario cards */
+.scenario-list{display:flex;flex-direction:column;gap:5px}
+.scenario-card{padding:10px 12px;border-radius:8px;border:1px solid var(--border2);cursor:pointer;transition:all .15s;position:relative}
+.scenario-card:hover{border-color:var(--accent);background:rgba(79,142,247,.05)}
+.scenario-card.selected{border-color:var(--accent);background:rgba(79,142,247,.08)}
+.sc-header{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.sc-id{font-family:var(--mono);font-size:10px;color:var(--text3)}
+.sc-badge{font-family:var(--mono);font-size:10px;font-weight:500;padding:1px 6px;border-radius:3px;letter-spacing:.04em;flex-shrink:0}
+.badge-success{background:rgba(45,206,137,.1);color:var(--green);border:1px solid rgba(45,206,137,.25)}
+.badge-warning{background:rgba(245,166,35,.1);color:var(--yellow);border:1px solid rgba(245,166,35,.25)}
+.badge-error{background:rgba(247,79,79,.1);color:var(--red);border:1px solid rgba(247,79,79,.25)}
+.sc-desc{font-size:11px;color:var(--text3);line-height:1.4}
+.sc-expected{font-family:var(--mono);font-size:10px;color:var(--text2);margin-top:4px;padding:3px 6px;background:var(--surface2);border-radius:4px}
+
+/* Run button */
+.run-btn{width:100%;padding:11px;border-radius:8px;border:none;cursor:pointer;font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.02em;background:var(--accent);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.run-btn:hover:not(:disabled){background:#6ba0f9;transform:translateY(-1px)}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.run-btn.running{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+.hint{text-align:center;color:var(--text3);font-size:11px;margin-top:8px}
+
+/* Content area */
+.content{display:flex;flex-direction:column;overflow:hidden}
+
+/* Task Decomposition Panel */
+.decomp-panel{padding:20px 24px 0;flex-shrink:0}
+.decomp-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.decomp-title{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--text3)}
+.goal-box{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.goal-label{font-size:10px;font-family:var(--mono);color:var(--text3);text-transform:uppercase;letter-spacing:.08em;flex-shrink:0}
+.goal-text{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:500}
+
+/* Plan steps */
+.plan-steps{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:start;gap:0;margin-bottom:0}
+.plan-step{background:var(--surface2);border:1.5px solid var(--border2);border-radius:10px;padding:12px 14px;transition:all .3s;position:relative}
+.plan-step.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(79,142,247,.15)}
+.plan-step.done{border-color:var(--green)}
+.plan-step.skipped{border-color:var(--border);opacity:.5}
+.plan-step.error{border-color:var(--red)}
+.plan-arrow{display:flex;align-items:center;justify-content:center;padding:0 8px;color:var(--border2);font-size:18px;padding-top:24px}
+.plan-arrow.lit{color:var(--accent2)}
+.ps-num{font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}
+.ps-icon{font-size:20px;margin-bottom:4px}
+.ps-label{font-size:12px;font-weight:600;margin-bottom:4px;line-height:1.3}
+.ps-tool{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:1px 5px;display:inline-block;margin-bottom:8px}
+.ps-status{font-family:var(--mono);font-size:10px;font-weight:500;display:flex;align-items:center;gap:5px}
+.ps-status.pending{color:var(--text3)}
+.ps-status.running{color:var(--accent);animation:fadeInOut 1.2s ease-in-out infinite}
+@keyframes fadeInOut{0%,100%{opacity:1}50%{opacity:.4}}
+.ps-status.done{color:var(--green)}
+.ps-status.skipped{color:var(--text3)}
+.ps-status.error{color:var(--red)}
+.ps-detail{font-size:11px;color:var(--text2);margin-top:6px;padding:5px 8px;background:var(--surface3);border-radius:4px;line-height:1.4;display:none}
+.ps-detail.show{display:block}
+
+/* Tab area */
+.tab-area{flex:1;overflow:hidden;display:flex;flex-direction:column;margin-top:0}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;flex-shrink:0;margin-top:16px}
+.tab{padding:14px 18px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-1px;display:flex;align-items:center;gap:6px}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-body{flex:1;overflow-y:auto;padding:20px 24px}
+
+/* Empty state */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text3);text-align:center}
+.empty-icon{font-size:40px;opacity:.25}
+
+/* Execution log */
+.exec-log{display:flex;flex-direction:column;gap:10px}
+
+/* Reasoning card */
+.reasoning-card{background:rgba(124,106,247,.06);border:1px solid rgba(124,106,247,.2);border-radius:8px;padding:12px 14px;animation:fadeUp .3s ease}
+.reasoning-header{font-family:var(--mono);font-size:10px;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.reasoning-text{font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap}
+
+/* Tool card */
+.tool-card{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;overflow:hidden;animation:fadeUp .3s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.tool-card-header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.tool-icon{font-size:16px;flex-shrink:0}
+.tool-name-label{font-weight:600;font-size:13px}
+.tool-fn{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:1px 6px}
+.tool-status-tag{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 7px;border-radius:3px}
+.tag-running{background:rgba(79,142,247,.1);color:var(--accent);border:1px solid rgba(79,142,247,.2)}
+.tag-done{background:rgba(45,206,137,.1);color:var(--green);border:1px solid rgba(45,206,137,.2)}
+.tag-error{background:rgba(247,79,79,.1);color:var(--red);border:1px solid rgba(247,79,79,.2)}
+.tool-card-body{display:flex;flex-direction:column}
+.tool-row{display:flex;font-family:var(--mono);font-size:11px;border-bottom:1px solid var(--border)}
+.tool-row:last-child{border-bottom:none}
+.tool-row-key{color:var(--text3);padding:6px 10px;border-right:1px solid var(--border);background:var(--surface);flex-shrink:0;width:52px}
+.tool-row-val{color:var(--text2);padding:6px 10px;word-break:break-word;line-height:1.5;flex:1}
+.tool-row-val.ok{color:var(--green)}
+.tool-row-val.err{color:var(--red)}
+
+/* Thinking indicator */
+.thinking-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(79,142,247,.04);border:1px solid rgba(79,142,247,.12);border-radius:8px;color:var(--accent2);font-size:11px;font-family:var(--mono)}
+.dots{display:flex;gap:4px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--accent2);animation:bounce 1.2s ease-in-out infinite}
+.dot:nth-child(2){animation-delay:.2s}
+.dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Result panel */
+.result-card{max-width:680px}
+.result-status-bar{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:10px;border:1.5px solid;margin-bottom:20px}
+.result-status-bar.success{background:rgba(45,206,137,.05);border-color:rgba(45,206,137,.25)}
+.result-status-bar.warning{background:rgba(245,166,35,.05);border-color:rgba(245,166,35,.25)}
+.result-status-bar.error{background:rgba(247,79,79,.05);border-color:rgba(247,79,79,.25)}
+.result-icon{font-size:28px}
+.result-title{font-size:16px;font-weight:600}
+.result-subtitle{font-size:12px;margin-top:2px}
+.result-subtitle.success{color:var(--green)}
+.result-subtitle.warning{color:var(--yellow)}
+.result-subtitle.error{color:var(--red)}
+.result-elapsed{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text3)}
+
+.amounts-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.amount-box{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.amount-box-label{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:4px}
+.amount-box-value{font-size:22px;font-weight:700}
+.amount-box-value.green{color:var(--green)}
+.amount-box-value.yellow{color:var(--yellow)}
+.amount-box-value.red{color:var(--red)}
+.amount-box-value.neutral{color:var(--text)}
+.amount-box-sub{font-size:10px;color:var(--text3);margin-top:2px;font-family:var(--mono)}
+
+.result-details{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.detail-title{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:10px}
+.detail-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
+.detail-row:last-child{border-bottom:none}
+.detail-key{color:var(--text3)}
+.detail-val{color:var(--text);font-weight:500;font-family:var(--mono);font-size:11px}
+
+.exec-plan-summary{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.plan-task-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.plan-task-item{display:flex;align-items:center;gap:8px;font-size:12px}
+.plan-task-dot{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;border:1.5px solid}
+.plan-task-dot.done{background:rgba(45,206,137,.1);border-color:var(--green);color:var(--green)}
+.plan-task-dot.skip{background:rgba(85,92,110,.1);border-color:var(--text3);color:var(--text3)}
+.plan-task-dot.err{background:rgba(247,79,79,.1);border-color:var(--red);color:var(--red)}
+.plan-task-name{color:var(--text2)}
+.plan-task-name.skip{text-decoration:line-through;color:var(--text3)}
+
+.message-box{background:rgba(79,142,247,.05);border:1px solid rgba(79,142,247,.15);border-left:3px solid var(--accent);border-radius:6px;padding:10px 14px;font-size:13px;color:var(--text2);line-height:1.7}
+
+/* Utilities */
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ── Tool metadata ─────────────────────────────────────────────────────────────
+const TOOL_META = {
+  check_order_status:      { icon: '🔍', label: 'Verifica Eleggibilità',  step: 0 },
+  calculate_refund_amount: { icon: '🧮', label: 'Calcola Rimborso',       step: 1 },
+  process_refund_payment:  { icon: '💳', label: 'Elabora Pagamento',      step: 2 },
+};
+
+const PLAN_STEPS = [
+  { key: 'check_order_status',      icon: '🔍', label: 'Verifica\nEleggibilità',  tool: 'check_order_status',      num: 'STEP 1' },
+  { key: 'calculate_refund_amount', icon: '🧮', label: 'Calcola\nRimborso',       tool: 'calculate_refund_amount', num: 'STEP 2' },
+  { key: 'process_refund_payment',  icon: '💳', label: 'Elabora\nPagamento',      tool: 'process_refund_payment',  num: 'STEP 3' },
+];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const S = {
+  apiUrl: localStorage.getItem('refundApiUrl') || 'http://localhost:8002',
+  scenarios: [],
+  selected: null,
+  tab: 'execution',
+  running: false,
+  thinking: false,
+  events: [],        // SSE events log
+  planState: {},     // { tool_name: 'pending'|'running'|'done'|'skipped'|'error' }
+  planDetail: {},    // { tool_name: string }
+  result: null,
+  elapsed: null,
+  es: null,
+};
+
+function resetRun() {
+  S.thinking = false;
+  S.events = [];
+  S.planState = { check_order_status: 'pending', calculate_refund_amount: 'pending', process_refund_payment: 'pending' };
+  S.planDetail = {};
+  S.result = null;
+  S.elapsed = null;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s == null ? '—' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function eur(x) { return x != null ? '€' + parseFloat(x).toFixed(2) : '—'; }
+function v(x, fb='—') { return (x != null && x !== '') ? x : fb; }
+
+function fmtToolResult(toolName, raw) {
+  if (!raw) return '—';
+  try {
+    const d = JSON.parse(raw.replace(/'/g, '"'));
+    switch (toolName) {
+      case 'check_order_status':
+        if (!d.found) return `❌ ${v(d.error || d.reason)}`;
+        return `✓ ${v(d.product)} · €${v(d.amount)} · ${v(d.days_since_delivery)}gg fa · ${v(d.eligible_for_refund ? 'Idoneo' : 'Non idoneo')}`;
+      case 'calculate_refund_amount':
+        return `Penale ${v(d.penalty_pct)}% (€${v(d.penalty_amount)}) → Rimborso: ${eur(d.refund_amount)}`;
+      case 'process_refund_payment':
+        if (!d.success) return `❌ ${v(d.error_code)}: ${v(d.error,'Errore gateway')}`;
+        return `✓ ${v(d.transaction_id)} · ${eur(d.refund_amount)} · ${v(d.estimated_days)}gg lavorativi`;
+      default:
+        return raw.substring(0, 200);
+    }
+  } catch { return raw.substring(0, 200) + (raw.length > 200 ? '…' : ''); }
+}
+
+function isToolError(toolName, raw) {
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw.replace(/'/g, '"'));
+    if (toolName === 'check_order_status') return !d.found || !d.eligible_for_refund;
+    if (toolName === 'process_refund_payment') return !d.success;
+    return false;
+  } catch { return false; }
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────────
+function render() {
+  document.getElementById('root').innerHTML = buildHtml();
+  bind();
+}
+
+function buildHtml() {
+  return `<div class="app">${buildHeader()}<main>${buildSidebar()}${buildContent()}</main></div>`;
+}
+
+function buildHeader() {
+  return `<header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <span class="logo-icon">💸</span>
+      Refund Agent
+    </div>
+    <div class="header-right">
+      <span class="header-tag">TASK DECOMPOSITION</span>
+      <span class="header-badge">FastAPI + LangChain + Claude</span>
+    </div>
+  </header>`;
+}
+
+function buildSidebar() {
+  const cards = S.scenarios.map(sc => {
+    const sel = S.selected?.order_id === sc.order_id ? ' selected' : '';
+    const badgeCls = sc.type === 'success' ? 'badge-success' : sc.type === 'warning' ? 'badge-warning' : 'badge-error';
+    return `<div class="scenario-card${sel}" data-id="${sc.order_id}">
+      <div class="sc-header">
+        <span class="sc-id">${esc(sc.order_id)}</span>
+        <span class="sc-badge ${badgeCls}">${esc(sc.label)}</span>
+      </div>
+      <div class="sc-desc">${esc(sc.description)}</div>
+      <div class="sc-expected">${esc(sc.expected)}</div>
+    </div>`;
+  }).join('');
+
+  const list = S.scenarios.length === 0
+    ? `<div style="color:var(--text3);font-size:12px">Caricamento...<br><span style="color:var(--accent);cursor:pointer" id="loadBtn">Riprova →</span></div>`
+    : `<div class="scenario-list">${cards}</div>`;
+
+  const btnContent = S.running
+    ? `<div class="spinner"></div> Agente in esecuzione...`
+    : `▶ Esegui Rimborso`;
+
+  return `<aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Agent Service URL</div>
+      <input class="api-input" id="apiUrl" type="text" value="${esc(S.apiUrl)}"/>
+    </div>
+    <div class="sidebar-section" style="flex:1">
+      <div class="sidebar-label">Scenari di test</div>
+      ${list}
+    </div>
+    <div class="sidebar-section">
+      <button class="run-btn ${S.running?'running':''}" id="runBtn"
+        ${!S.selected || S.running ? 'disabled' : ''}>${btnContent}</button>
+      ${!S.selected && !S.running ? `<div class="hint">Seleziona uno scenario</div>` : ''}
+    </div>
+  </aside>`;
+}
+
+function buildContent() {
+  const goalText = S.selected
+    ? `"Rimborsa l'ordine <strong>${esc(S.selected.order_id)}</strong>"`
+    : '<span style="color:var(--text3)">— seleziona uno scenario —</span>';
+
+  return `<div class="content">
+    <div class="decomp-panel">
+      <div class="decomp-header">
+        <div class="decomp-title">Piano di esecuzione · Task Decomposition</div>
+      </div>
+      <div class="goal-box">
+        <span class="goal-label">Goal</span>
+        <span class="goal-text">${goalText}</span>
+      </div>
+      ${buildPlanSteps()}
+    </div>
+    <div class="tab-area">
+      ${buildTabs()}
+      <div class="tab-body">
+        ${S.tab === 'execution' ? buildExecutionTab() : buildResultTab()}
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildPlanSteps() {
+  const cells = [];
+  PLAN_STEPS.forEach((step, i) => {
+    const state = S.planState[step.key] || 'pending';
+    const detail = S.planDetail[step.key] || '';
+    const stepCls = state === 'running' ? 'active' : state === 'done' ? 'done' : state === 'error' ? 'error' : state === 'skipped' ? 'skipped' : '';
+
+    let statusIcon = '○';
+    let statusText = 'In attesa';
+    if (state === 'running')  { statusIcon = '⟳'; statusText = 'In esecuzione...'; }
+    if (state === 'done')     { statusIcon = '✓'; statusText = 'Completato'; }
+    if (state === 'error')    { statusIcon = '✗'; statusText = 'Errore'; }
+    if (state === 'skipped')  { statusIcon = '—'; statusText = 'Saltato'; }
+
+    cells.push(`<div class="plan-step ${stepCls}">
+      <div class="ps-num">${step.num}</div>
+      <div class="ps-icon">${step.icon}</div>
+      <div class="ps-label">${step.label.replace('\n', '<br>')}</div>
+      <div class="ps-tool">${step.tool}</div>
+      <div class="ps-status ${state}">${statusIcon} ${statusText}</div>
+      ${detail ? `<div class="ps-detail show">${esc(detail)}</div>` : ''}
+    </div>`);
+
+    if (i < PLAN_STEPS.length - 1) {
+      const arrowLit = (S.planState[step.key] === 'done');
+      cells.push(`<div class="plan-arrow ${arrowLit ? 'lit' : ''}">→</div>`);
+    }
+  });
+
+  return `<div class="plan-steps">${cells.join('')}</div>`;
+}
+
+function buildTabs() {
+  const evtCount = S.events.length;
+  const cnt = evtCount > 0 ? ` <span style="font-family:var(--mono);font-size:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:1px 6px;color:var(--text3)">${evtCount}</span>` : '';
+  return `<div class="tabs">
+    <div class="tab ${S.tab==='execution'?'active':''}" data-tab="execution">Esecuzione Agente${cnt}</div>
+    <div class="tab ${S.tab==='result'?'active':''}" data-tab="result">Risultato</div>
+  </div>`;
+}
+
+function buildExecutionTab() {
+  if (S.events.length === 0 && !S.running) {
+    return `<div class="empty">
+      <div class="empty-icon">🤖</div>
+      <p>Seleziona uno scenario e avvia l'esecuzione</p>
+      <p style="font-family:var(--mono);font-size:11px;margin-top:4px;color:var(--text3)">L'agente decomporr&agrave; il task in sotto-task autonomamente</p>
+    </div>`;
+  }
+
+  const cards = S.events.map(ev => {
+    if (ev.type === 'reasoning') {
+      return `<div class="reasoning-card">
+        <div class="reasoning-header">🧠 Ragionamento Agente</div>
+        <div class="reasoning-text">${esc(ev.text)}</div>
+      </div>`;
+    }
+    if (ev.type === 'tool_start') {
+      const meta = TOOL_META[ev.tool] || { icon: '⚙️', label: ev.tool };
+      const argStr = Object.entries(ev.args || {}).map(([k,val]) => `${k}: ${val}`).join(' · ') || '—';
+      return `<div class="tool-card" id="tc-${ev.tool}">
+        <div class="tool-card-header">
+          <span class="tool-icon">${meta.icon}</span>
+          <span class="tool-name-label">${meta.label}</span>
+          <span class="tool-fn">${ev.tool}</span>
+          <span class="tool-status-tag tag-running">⟳ esecuzione</span>
+        </div>
+        <div class="tool-card-body">
+          <div class="tool-row">
+            <div class="tool-row-key">input</div>
+            <div class="tool-row-val">${esc(argStr)}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+    if (ev.type === 'tool_done') {
+      const meta = TOOL_META[ev.tool] || { icon: '⚙️', label: ev.tool };
+      const argStr = (ev.args || []).length > 0 ? Object.entries(ev.args).map(([k,val])=>`${k}: ${val}`).join(' · ') : '—';
+      const err = isToolError(ev.tool, ev.result);
+      const resultStr = fmtToolResult(ev.tool, ev.result);
+      const tagCls = err ? 'tag-error' : 'tag-done';
+      const tagTxt = err ? '✗ errore' : '✓ completato';
+      const valCls = err ? 'err' : 'ok';
+      return `<div class="tool-card">
+        <div class="tool-card-header">
+          <span class="tool-icon">${meta.icon}</span>
+          <span class="tool-name-label">${meta.label}</span>
+          <span class="tool-fn">${ev.tool}</span>
+          <span class="tool-status-tag ${tagCls}">${tagTxt}</span>
+        </div>
+        <div class="tool-card-body">
+          <div class="tool-row">
+            <div class="tool-row-key">output</div>
+            <div class="tool-row-val ${valCls}">${esc(resultStr)}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+    return '';
+  }).filter(Boolean).join('');
+
+  const thinking = S.thinking ? `<div class="thinking-bar">
+    <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    Claude sta pianificando il prossimo sotto-task...
+  </div>` : '';
+
+  return `<div class="exec-log">${cards}${thinking}</div>`;
+}
+
+function buildResultTab() {
+  if (!S.result) {
+    return `<div class="empty">
+      <div class="empty-icon">📋</div>
+      <p>Il risultato apparir&agrave; qui al termine dell'esecuzione</p>
+    </div>`;
+  }
+
+  const r = S.result;
+  const res = r.result || {};
+  const exec = r.execution || {};
+  const success = r.success === true;
+  const hasPenalty = (res.penalty_pct || 0) > 0;
+
+  let statusCls = success ? (hasPenalty ? 'warning' : 'success') : 'error';
+  let statusIcon = success ? (hasPenalty ? '⚠️' : '✅') : '❌';
+  let statusTitle = success
+    ? (hasPenalty ? `Rimborso parziale (penale ${res.penalty_pct}%)` : 'Rimborso integrale approvato')
+    : 'Rimborso non elaborato';
+
+  const elapsed = S.elapsed ? `${(S.elapsed/1000).toFixed(1)}s` : '—';
+
+  // Amounts
+  const amounts = success ? `<div class="amounts-grid">
+    <div class="amount-box">
+      <div class="amount-box-label">Importo originale</div>
+      <div class="amount-box-value neutral">${eur(res.original_amount)}</div>
+      <div class="amount-box-sub">${esc(v(res.product))}</div>
+    </div>
+    <div class="amount-box">
+      <div class="amount-box-label">Penale applicata</div>
+      <div class="amount-box-value ${hasPenalty ? 'yellow' : 'green'}">${hasPenalty ? eur(res.penalty_amount) : '€0.00'}</div>
+      <div class="amount-box-sub">${hasPenalty ? res.penalty_pct + '%' : 'Nessuna penale'}</div>
+    </div>
+    <div class="amount-box">
+      <div class="amount-box-label">Rimborso finale</div>
+      <div class="amount-box-value green">${eur(res.refund_amount)}</div>
+      <div class="amount-box-sub">${esc(v(res.transaction_id, 'In attesa'))}</div>
+    </div>
+  </div>` : '';
+
+  // Details
+  const detailsHtml = `<div class="result-details">
+    <div class="detail-title">Dettagli transazione</div>
+    ${success && res.transaction_id ? `<div class="detail-row"><span class="detail-key">ID Transazione</span><span class="detail-val">${esc(res.transaction_id)}</span></div>` : ''}
+    ${res.policy_applied ? `<div class="detail-row"><span class="detail-key">Policy applicata</span><span class="detail-val" style="font-family:var(--sans);font-size:12px">${esc(res.policy_applied)}</span></div>` : ''}
+    ${res.estimated_days ? `<div class="detail-row"><span class="detail-key">Accredito stimato</span><span class="detail-val">${v(res.estimated_days)} giorni lavorativi</span></div>` : ''}
+    <div class="detail-row"><span class="detail-key">Cliente</span><span class="detail-val" style="font-family:var(--sans)">${esc(v(res.customer))}</span></div>
+  </div>`;
+
+  // Execution plan summary
+  const completed = exec.tasks_completed || [];
+  const skipped = exec.tasks_skipped || [];
+  const allTasks = ['Verifica Eleggibilità', 'Calcolo Rimborso', 'Elaborazione Pagamento'];
+  const taskItems = allTasks.map(t => {
+    const isDone = completed.includes(t);
+    const isSkip = skipped.includes(t) || (!isDone && exec.stopped_early);
+    const dotCls = isDone ? 'done' : isSkip ? 'skip' : (exec.stopped_early ? 'skip' : 'done');
+    const dotIcon = isDone ? '✓' : '—';
+    const nameCls = (isSkip && !isDone) ? 'skip' : '';
+    return `<div class="plan-task-item">
+      <div class="plan-task-dot ${dotCls}">${dotIcon}</div>
+      <span class="plan-task-name ${nameCls}">${esc(t)}</span>
+    </div>`;
+  }).join('');
+
+  const planSummary = `<div class="exec-plan-summary">
+    <div class="detail-title">Piano eseguito dall'agente</div>
+    <div class="plan-task-list">${taskItems}</div>
+    ${exec.stopped_early && exec.stop_reason ? `<div style="font-size:11px;color:var(--yellow);margin-top:8px;font-family:var(--mono)">⚠ Stop anticipato: ${esc(exec.stop_reason)}</div>` : ''}
+  </div>`;
+
+  const message = r.message || (res && res.message) || (r.result && r.result.message) || '';
+
+  return `<div class="result-card">
+    <div class="result-status-bar ${statusCls}">
+      <span class="result-icon">${statusIcon}</span>
+      <div>
+        <div class="result-title">${statusTitle}</div>
+        <div class="result-subtitle ${statusCls}">${success ? 'Transazione completata con successo' : (exec.stop_reason || 'Operazione non completata')}</div>
+      </div>
+      <span class="result-elapsed">⏱ ${elapsed}</span>
+    </div>
+    ${amounts}
+    ${detailsHtml}
+    ${planSummary}
+    ${message ? `<div class="message-box">${esc(message)}</div>` : ''}
+  </div>`;
+}
+
+// ── Event handlers ─────────────────────────────────────────────────────────────
+function bind() {
+  const apiInput = document.getElementById('apiUrl');
+  if (apiInput) apiInput.addEventListener('change', () => {
+    S.apiUrl = apiInput.value.trim();
+    localStorage.setItem('refundApiUrl', S.apiUrl);
+  });
+
+  const lb = document.getElementById('loadBtn');
+  if (lb) lb.addEventListener('click', loadScenarios);
+
+  document.querySelectorAll('.scenario-card').forEach(el =>
+    el.addEventListener('click', () => {
+      S.selected = S.scenarios.find(s => s.order_id === el.dataset.id) || null;
+      if (!S.running) resetRun();
+      render();
+    })
+  );
+
+  document.querySelectorAll('.tab').forEach(el =>
+    el.addEventListener('click', () => { S.tab = el.dataset.tab; render(); })
+  );
+
+  const rb = document.getElementById('runBtn');
+  if (rb) rb.addEventListener('click', runAgent);
+}
+
+// ── SSE Agent execution ────────────────────────────────────────────────────────
+function runAgent() {
+  if (!S.selected || S.running) return;
+  if (S.es) { S.es.close(); S.es = null; }
+
+  S.running = true;
+  S.tab = 'execution';
+  resetRun();
+  render();
+
+  const url = `${S.apiUrl}/refund/stream?order_id=${encodeURIComponent(S.selected.order_id)}`;
+  const es = new EventSource(url);
+  S.es = es;
+
+  // Track which tools were called (to detect skipped steps)
+  const calledTools = new Set();
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start' || ev.type === 'thinking') {
+      S.thinking = true;
+      render();
+    }
+    else if (ev.type === 'reasoning') {
+      S.thinking = false;
+      S.events.push(ev);
+      render();
+    }
+    else if (ev.type === 'tool_start') {
+      S.thinking = false;
+      calledTools.add(ev.tool);
+      // Update plan state
+      S.planState[ev.tool] = 'running';
+      // Push event (will be replaced by tool_done)
+      S.events.push({ type: 'tool_start', tool: ev.tool, args: ev.args || {} });
+      render();
+    }
+    else if (ev.type === 'tool_done') {
+      // Replace last tool_start of same tool with tool_done
+      const idx = [...S.events].map(e=>e.tool).lastIndexOf(ev.tool);
+      if (idx !== -1 && S.events[idx].type === 'tool_start') {
+        S.events[idx] = { type: 'tool_done', tool: ev.tool, result: ev.result };
+      } else {
+        S.events.push({ type: 'tool_done', tool: ev.tool, result: ev.result });
+      }
+      // Update plan state
+      const err = isToolError(ev.tool, ev.result);
+      S.planState[ev.tool] = err ? 'error' : 'done';
+      // Set plan detail
+      S.planDetail[ev.tool] = fmtToolResult(ev.tool, ev.result);
+      render();
+    }
+    else if (ev.type === 'complete') {
+      S.running = false;
+      S.thinking = false;
+      S.elapsed = ev.elapsed_ms;
+
+      // Mark skipped steps
+      PLAN_STEPS.forEach(step => {
+        if (!calledTools.has(step.key) && S.planState[step.key] === 'pending') {
+          S.planState[step.key] = 'skipped';
+        }
+      });
+
+      if (ev.result) {
+        S.result = ev.result;
+        S.result.message = ev.result.message || '';
+      }
+
+      es.close(); S.es = null;
+      render();
+      // Auto-switch to result tab after 800ms
+      if (ev.result) setTimeout(() => { S.tab = 'result'; render(); }, 800);
+    }
+    else if (ev.type === 'error') {
+      S.running = false;
+      S.thinking = false;
+      PLAN_STEPS.forEach(step => {
+        if (S.planState[step.key] === 'pending' || S.planState[step.key] === 'running') {
+          S.planState[step.key] = 'skipped';
+        }
+      });
+      S.events.push({ type: 'reasoning', text: `❌ Errore: ${ev.message}` });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+
+  es.onerror = () => {
+    if (S.running) {
+      S.running = false; S.thinking = false;
+      S.events.push({ type: 'reasoning', text: '❌ Connessione SSE interrotta' });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+}
+
+// ── Load scenarios ─────────────────────────────────────────────────────────────
+async function loadScenarios() {
+  try {
+    const r = await fetch(`${S.apiUrl}/orders`);
+    const d = await r.json();
+    S.scenarios = d.scenarios || [];
+    render();
+  } catch(e) {
+    console.error('Load failed:', e);
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+resetRun();
+render();
+loadScenarios();
+</script>
+</body>
+</html>

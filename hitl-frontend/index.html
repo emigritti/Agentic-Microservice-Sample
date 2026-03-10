@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guardrails & HITL — AI Agent Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0c10;
+  --surface:#111318;
+  --surface2:#1a1d24;
+  --surface3:#20242e;
+  --border:#252830;
+  --border2:#30343e;
+  --text:#e8eaf0;
+  --text2:#8890a4;
+  --text3:#555c6e;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'IBM Plex Sans',sans-serif;
+  --safe:#0d9488;
+  --soft:#d97706;
+  --hard:#dc2626;
+  --advisory:#ca8a04;
+  --approved:#16a34a;
+  --reasoning:#7c3aed;
+  --accent:#4f8ef7;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Header ── */
+header{
+  display:flex;align-items:center;gap:12px;
+  padding:0 20px;height:52px;min-height:52px;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo{display:flex;align-items:center;gap:8px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--soft);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(217,119,6,.4)}50%{box-shadow:0 0 0 6px rgba(217,119,6,0)}}
+.logo-text{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.5px;color:var(--text)}
+.logo-tag{
+  font-family:var(--mono);font-size:10px;font-weight:500;
+  padding:2px 8px;border-radius:3px;letter-spacing:.8px;
+  background:rgba(217,119,6,.12);color:var(--soft);border:1px solid rgba(217,119,6,.25);
+}
+.header-spacer{flex:1}
+.ws-indicator{
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:11px;color:var(--text3);
+}
+.ws-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);transition:background .3s}
+.ws-dot.connected{background:var(--approved)}
+
+/* ── Layout 3 panel ── */
+main{
+  display:grid;
+  grid-template-columns:240px 1fr 300px;
+  flex:1;overflow:hidden;
+}
+
+/* ── Left panel ── */
+.left-panel{
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.panel-title{
+  padding:14px 16px 10px;
+  font-size:10px;font-weight:600;letter-spacing:1px;
+  color:var(--text3);text-transform:uppercase;border-bottom:1px solid var(--border);
+}
+.scenarios-list{flex:1;overflow-y:auto;padding:8px}
+.scenario-card{
+  padding:10px 12px;border-radius:6px;cursor:pointer;margin-bottom:4px;
+  border:1px solid transparent;transition:all .15s;
+}
+.scenario-card:hover{background:var(--surface2);border-color:var(--border)}
+.scenario-card.selected{background:var(--surface3);border-color:var(--border2)}
+.sc-header{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.sc-id{font-family:var(--mono);font-size:10px;color:var(--text3)}
+.sc-label{font-size:12px;font-weight:500;color:var(--text)}
+.sc-desc{font-size:11px;color:var(--text2);line-height:1.4;margin-bottom:6px}
+.sc-tags{display:flex;flex-wrap:wrap;gap:4px}
+.tag{
+  font-family:var(--mono);font-size:9px;font-weight:500;
+  padding:2px 6px;border-radius:3px;letter-spacing:.5px;
+}
+.tag-safe{background:rgba(13,148,136,.15);color:var(--safe);border:1px solid rgba(13,148,136,.3)}
+.tag-soft{background:rgba(217,119,6,.15);color:var(--soft);border:1px solid rgba(217,119,6,.3)}
+.tag-hard{background:rgba(220,38,38,.15);color:var(--hard);border:1px solid rgba(220,38,38,.3)}
+.tag-advisory{background:rgba(202,138,4,.15);color:var(--advisory);border:1px solid rgba(202,138,4,.3)}
+.tag-approved{background:rgba(22,163,74,.15);color:var(--approved);border:1px solid rgba(22,163,74,.3)}
+
+/* Custom query */
+.custom-query-section{padding:8px;border-top:1px solid var(--border)}
+textarea{
+  width:100%;background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);border-radius:6px;padding:8px 10px;
+  font-family:var(--sans);font-size:12px;resize:none;outline:none;
+  line-height:1.4;
+}
+textarea::placeholder{color:var(--text3)}
+textarea:focus{border-color:rgba(79,142,247,.4)}
+
+/* Run button */
+.run-btn{
+  width:100%;margin-top:6px;padding:8px;border-radius:6px;
+  background:rgba(217,119,6,.15);border:1px solid rgba(217,119,6,.3);
+  color:var(--soft);font-family:var(--mono);font-size:11px;font-weight:600;
+  cursor:pointer;letter-spacing:.5px;transition:all .15s;
+}
+.run-btn:hover:not(:disabled){background:rgba(217,119,6,.25);border-color:rgba(217,119,6,.5)}
+.run-btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* Legend */
+.legend{padding:10px 16px;border-top:1px solid var(--border)}
+.legend-title{font-size:10px;font-weight:600;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:8px}
+.legend-item{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11px;color:var(--text2)}
+.legend-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* ── Center panel ── */
+.center-panel{
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--bg);
+}
+.center-header{
+  padding:12px 16px;background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;flex-shrink:0;
+}
+.center-header-title{font-size:12px;font-weight:500;color:var(--text2)}
+.session-badge{
+  font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:3px;
+  background:rgba(79,142,247,.1);color:var(--accent);border:1px solid rgba(79,142,247,.2);
+}
+.timeline{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.timeline:empty::after{
+  content:'Seleziona uno scenario e clicca Run';
+  color:var(--text3);font-size:13px;margin:auto;text-align:center;
+}
+
+/* ── Event cards ── */
+.ev-card{
+  border-radius:8px;padding:12px 14px;border:1px solid;
+  animation:fadeUp .2s ease;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.ev-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ev-icon{font-size:14px}
+.ev-type{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.5px}
+.ev-iter{font-family:var(--mono);font-size:10px;color:var(--text3);margin-left:auto}
+.ev-body{font-size:12px;color:var(--text2);line-height:1.5}
+.ev-detail{
+  font-family:var(--mono);font-size:11px;background:var(--surface);
+  border:1px solid var(--border);border-radius:4px;padding:8px 10px;
+  margin-top:6px;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow-y:auto;
+  color:var(--text2);
+}
+.ev-args{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:4px}
+
+/* Colori per tipo */
+.ev-start{background:rgba(79,142,247,.06);border-color:rgba(79,142,247,.2)}
+.ev-thinking{background:rgba(136,144,164,.05);border-color:var(--border)}
+.ev-reasoning{background:rgba(124,58,237,.08);border-color:rgba(124,58,237,.25)}
+.ev-tool-safe{background:rgba(13,148,136,.06);border-color:rgba(13,148,136,.2)}
+.ev-tool-soft{background:rgba(217,119,6,.06);border-color:rgba(217,119,6,.2)}
+.ev-tool-hard{background:rgba(220,38,38,.06);border-color:rgba(220,38,38,.2)}
+.ev-tool-advisory{background:rgba(202,138,4,.06);border-color:rgba(202,138,4,.2)}
+.ev-blocked{background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)}
+.ev-advisory{background:rgba(202,138,4,.08);border-color:rgba(202,138,4,.3)}
+.ev-hitl-req{background:rgba(217,119,6,.1);border-color:rgba(217,119,6,.35);animation:hitlPulse 1.5s ease infinite}
+@keyframes hitlPulse{0%,100%{border-color:rgba(217,119,6,.35)}50%{border-color:rgba(217,119,6,.7)}}
+.ev-hitl-done.approved{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.3)}
+.ev-hitl-done.rejected{background:rgba(220,38,38,.08);border-color:rgba(220,38,38,.3)}
+.ev-hitl-done.timeout{background:rgba(136,144,164,.08);border-color:var(--border2)}
+.ev-tool-done{background:rgba(13,148,136,.06);border-color:rgba(13,148,136,.2)}
+.ev-complete{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.3)}
+.ev-error{background:rgba(220,38,38,.1);border-color:rgba(220,38,38,.4)}
+
+/* Thinking spinner */
+.thinking-card{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.dots{display:flex;gap:4px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--text3);animation:bounce .8s ease infinite}
+.dot:nth-child(2){animation-delay:.15s}
+.dot:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}
+
+/* Guardrail badge in tool_start */
+.guardrail-badge{
+  font-family:var(--mono);font-size:9px;font-weight:600;
+  padding:1px 6px;border-radius:2px;letter-spacing:.5px;
+}
+.gb-safe{background:rgba(13,148,136,.2);color:var(--safe)}
+.gb-soft{background:rgba(217,119,6,.2);color:var(--soft)}
+.gb-hard{background:rgba(220,38,38,.2);color:var(--hard)}
+.gb-advisory{background:rgba(202,138,4,.2);color:var(--advisory)}
+
+/* ── Right panel — HITL queue ── */
+.right-panel{
+  background:var(--surface);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.right-header{
+  padding:12px 16px 10px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+}
+.right-title{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.8px}
+.pending-count{
+  font-family:var(--mono);font-size:10px;padding:1px 7px;border-radius:10px;
+  background:rgba(217,119,6,.2);color:var(--soft);border:1px solid rgba(217,119,6,.3);
+  display:none;
+}
+.pending-count.visible{display:inline}
+.hitl-queue{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+.hitl-queue:empty::after{
+  content:'Nessuna richiesta HITL pendente';
+  color:var(--text3);font-size:11px;text-align:center;margin:auto;padding:20px;
+}
+.hitl-card{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:8px;padding:12px;
+}
+.hitl-card.pending{border-color:rgba(217,119,6,.4);animation:hitlPulse 1.5s ease infinite}
+.hitl-card.resolved-approved{border-color:rgba(22,163,74,.3);opacity:.7}
+.hitl-card.resolved-rejected{border-color:rgba(220,38,38,.3);opacity:.7}
+.hitl-card.resolved-timeout{border-color:var(--border);opacity:.5}
+.hc-tool{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text);margin-bottom:4px}
+.hc-action-id{font-family:var(--mono);font-size:9px;color:var(--text3);margin-bottom:8px}
+.hc-reason{font-size:11px;font-weight:500;color:var(--soft);margin-bottom:4px}
+.hc-details{font-size:11px;color:var(--text2);line-height:1.4;margin-bottom:8px}
+.hc-args{
+  font-family:var(--mono);font-size:10px;color:var(--text3);
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:4px;padding:6px 8px;margin-bottom:10px;
+  white-space:pre-wrap;word-break:break-all;
+}
+.hc-actions{display:flex;gap:6px}
+.btn-approve{
+  flex:1;padding:7px;border-radius:5px;cursor:pointer;
+  background:rgba(22,163,74,.15);border:1px solid rgba(22,163,74,.35);
+  color:var(--approved);font-family:var(--mono);font-size:11px;font-weight:600;
+  transition:all .15s;letter-spacing:.3px;
+}
+.btn-approve:hover{background:rgba(22,163,74,.25);border-color:rgba(22,163,74,.6)}
+.btn-reject{
+  flex:1;padding:7px;border-radius:5px;cursor:pointer;
+  background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.3);
+  color:var(--hard);font-family:var(--mono);font-size:11px;font-weight:600;
+  transition:all .15s;letter-spacing:.3px;
+}
+.btn-reject:hover{background:rgba(220,38,38,.22);border-color:rgba(220,38,38,.55)}
+.hc-status{
+  font-family:var(--mono);font-size:11px;font-weight:600;text-align:center;
+  padding:6px;border-radius:4px;
+}
+.hc-status.approved{background:rgba(22,163,74,.1);color:var(--approved)}
+.hc-status.rejected{background:rgba(220,38,38,.1);color:var(--hard)}
+.hc-status.timeout{background:rgba(136,144,164,.1);color:var(--text3)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* Stats bar */
+.stats-bar{
+  padding:8px 16px;border-top:1px solid var(--border);
+  display:flex;gap:16px;background:var(--surface);flex-shrink:0;
+}
+.stat{font-family:var(--mono);font-size:10px;color:var(--text3);display:flex;align-items:center;gap:5px}
+.stat-val{color:var(--text2);font-weight:600}
+.stat-val.soft{color:var(--soft)}
+.stat-val.hard{color:var(--hard)}
+.stat-val.approved{color:var(--approved)}
+
+/* Answer section */
+.answer-section{
+  padding:12px;border-top:1px solid var(--border);
+  background:var(--surface);flex-shrink:0;
+}
+.answer-label{font-size:10px;font-weight:600;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:6px}
+.answer-text{
+  font-size:12px;color:var(--text2);line-height:1.5;max-height:80px;overflow-y:auto;
+  font-family:var(--sans);
+}
+
+/* Center status bar */
+.center-stats{
+  padding:6px 16px;border-top:1px solid var(--border);
+  background:var(--surface);display:flex;gap:16px;flex-shrink:0;
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <span class="logo-text">AI Agent</span>
+  </div>
+  <span class="logo-tag">GUARDRAILS & HITL</span>
+  <div class="header-spacer"></div>
+  <div class="ws-indicator">
+    <div class="ws-dot" id="wsDot"></div>
+    <span id="wsLabel">WebSocket</span>
+  </div>
+</header>
+
+<!-- MAIN 3-panel -->
+<main>
+
+  <!-- LEFT: Scenari + Legend -->
+  <div class="left-panel">
+    <div class="panel-title">Scenari</div>
+    <div class="scenarios-list" id="scenariosList"></div>
+
+    <div class="custom-query-section">
+      <textarea id="customQuery" rows="3" placeholder="Query personalizzata..."></textarea>
+      <button class="run-btn" id="runBtn" onclick="runQuery()" disabled>▶ RUN</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-title">Guardrail Legend</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--safe)"></div>SAFE — esecuzione diretta</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--advisory)"></div>ADVISORY — warning, continua</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--soft)"></div>SOFT — pausa HITL richiesta</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--hard)"></div>HARD — bloccato, non bypassabile</div>
+    </div>
+  </div>
+
+  <!-- CENTER: Timeline eventi SSE -->
+  <div class="center-panel">
+    <div class="center-header">
+      <span class="center-header-title">Agent Event Stream</span>
+      <span class="session-badge" id="sessionBadge" style="display:none"></span>
+      <div style="flex:1"></div>
+      <span class="stat" id="iterStat" style="display:none"><span class="stat-val" id="iterVal">0</span> iter</span>
+    </div>
+    <div class="timeline" id="timeline"></div>
+    <div class="center-stats" id="centerStats" style="display:none">
+      <span class="stat">Elapsed: <span class="stat-val" id="statElapsed">—</span></span>
+      <span class="stat">Tools: <span class="stat-val" id="statTools">0</span></span>
+      <span class="stat">HITL approved: <span class="stat-val approved" id="statApproved">0</span></span>
+      <span class="stat">HITL rejected: <span class="stat-val hard" id="statRejected">0</span></span>
+      <span class="stat">Blocked: <span class="stat-val hard" id="statBlocked">0</span></span>
+    </div>
+  </div>
+
+  <!-- RIGHT: HITL Approval Queue -->
+  <div class="right-panel">
+    <div class="right-header">
+      <span class="right-title">HITL Queue</span>
+      <span class="pending-count" id="pendingCount">0</span>
+    </div>
+    <div class="hitl-queue" id="hitlQueue"></div>
+    <div class="answer-section" id="answerSection" style="display:none">
+      <div class="answer-label">Risposta agente</div>
+      <div class="answer-text" id="answerText"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+const API = 'http://localhost:8010';
+
+// ── Stato applicazione ──────────────────────────────────────────────────────
+const S = {
+  scenarios: [],
+  selected: null,
+  running: false,
+  sessionId: null,
+  ws: null,
+  pendingHitl: {},      // action_id → card element (per aggiornamento)
+  stats: { tools: 0, approved: 0, rejected: 0, blocked: 0 },
+  thinkingCard: null,
+};
+
+// ── Carica scenari ──────────────────────────────────────────────────────────
+async function loadScenarios() {
+  try {
+    const r = await fetch(`${API}/scenarios`);
+    S.scenarios = await r.json();
+    renderScenarios();
+  } catch (e) {
+    console.error('Errore caricamento scenari:', e);
+  }
+}
+
+function renderScenarios() {
+  const el = document.getElementById('scenariosList');
+  el.innerHTML = '';
+  S.scenarios.forEach(sc => {
+    const card = document.createElement('div');
+    card.className = 'scenario-card' + (S.selected?.id === sc.id ? ' selected' : '');
+    card.onclick = () => selectScenario(sc);
+
+    const tags = (sc.guardrails || []).map(g => `<span class="tag tag-${g}">${g.toUpperCase()}</span>`).join('');
+    card.innerHTML = `
+      <div class="sc-header">
+        <span class="sc-id">${sc.id}</span>
+        <span class="sc-label">${sc.label}</span>
+      </div>
+      <div class="sc-desc">${sc.description}</div>
+      <div class="sc-tags">${tags || '<span class="tag tag-safe">SAFE</span>'}</div>
+    `;
+    el.appendChild(card);
+  });
+}
+
+function selectScenario(sc) {
+  S.selected = sc;
+  document.getElementById('customQuery').value = sc.query;
+  document.getElementById('runBtn').disabled = S.running;
+  renderScenarios();
+}
+
+// ── WebSocket HITL ──────────────────────────────────────────────────────────
+function connectWs(sessionId) {
+  if (S.ws) { try { S.ws.close(); } catch(e){} }
+
+  const wsUrl = `ws://${location.hostname}:8010/ws/${sessionId}`;
+  S.ws = new WebSocket(wsUrl);
+
+  S.ws.onopen = () => {
+    document.getElementById('wsDot').className = 'ws-dot connected';
+    document.getElementById('wsLabel').textContent = `WS ${sessionId}`;
+  };
+
+  S.ws.onclose = () => {
+    document.getElementById('wsDot').className = 'ws-dot';
+    document.getElementById('wsLabel').textContent = 'WebSocket';
+  };
+
+  S.ws.onerror = (e) => {
+    console.warn('WS error:', e);
+  };
+
+  S.ws.onmessage = (e) => {
+    // Il server rinvia eventi di conferma — non necessario gestirli qui
+    // (gli aggiornamenti UI avvengono già via SSE)
+    console.log('WS msg:', e.data);
+  };
+}
+
+function sendWs(msg) {
+  if (S.ws && S.ws.readyState === WebSocket.OPEN) {
+    S.ws.send(JSON.stringify(msg));
+    return true;
+  }
+  return false;
+}
+
+// ── Run query ───────────────────────────────────────────────────────────────
+function runQuery() {
+  const q = document.getElementById('customQuery').value.trim();
+  if (!q || S.running) return;
+
+  S.running = true;
+  S.stats = { tools: 0, approved: 0, rejected: 0, blocked: 0 };
+  S.pendingHitl = {};
+  S.sessionId = null;
+  S.thinkingCard = null;
+
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('timeline').innerHTML = '';
+  document.getElementById('hitlQueue').innerHTML = '';
+  document.getElementById('answerSection').style.display = 'none';
+  document.getElementById('centerStats').style.display = 'none';
+  document.getElementById('sessionBadge').style.display = 'none';
+  document.getElementById('iterStat').style.display = 'none';
+  document.getElementById('pendingCount').className = 'pending-count';
+  updatePendingCount();
+
+  const url = `${API}/query/stream?q=${encodeURIComponent(q)}`;
+  const es = new EventSource(url);
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    handleEvent(ev);
+    if (ev.type === 'complete' || ev.type === 'error') {
+      es.close();
+      S.running = false;
+      document.getElementById('runBtn').disabled = false;
+      document.getElementById('centerStats').style.display = 'flex';
+      updateStats();
+    }
+  };
+
+  es.onerror = () => {
+    es.close();
+    S.running = false;
+    document.getElementById('runBtn').disabled = false;
+    addCard('error', createErrorCard('Connessione SSE interrotta'));
+  };
+}
+
+// ── Event handler ───────────────────────────────────────────────────────────
+function handleEvent(ev) {
+  // Rimuovi thinking card se presente
+  if (ev.type !== 'thinking' && S.thinkingCard) {
+    S.thinkingCard.remove();
+    S.thinkingCard = null;
+  }
+
+  switch (ev.type) {
+    case 'start':
+      S.sessionId = ev.session_id;
+      document.getElementById('sessionBadge').textContent = `SID:${ev.session_id}`;
+      document.getElementById('sessionBadge').style.display = 'inline';
+      connectWs(ev.session_id);
+      addCard('start', `
+        <div class="ev-header">
+          <span class="ev-icon">🚀</span>
+          <span class="ev-type" style="color:var(--accent)">SESSION START</span>
+          <span class="ev-iter">SID: ${ev.session_id}</span>
+        </div>
+        <div class="ev-body">${escHtml(ev.query)}</div>
+      `);
+      break;
+
+    case 'thinking':
+      document.getElementById('iterStat').style.display = 'flex';
+      document.getElementById('iterVal').textContent = ev.iteration;
+      S.thinkingCard = addCard('thinking', `
+        <div class="thinking-card">
+          <div class="dots">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          </div>
+          <span style="font-size:12px;color:var(--text3);font-family:var(--mono)">Claude sta elaborando… (iter ${ev.iteration})</span>
+        </div>
+      `);
+      break;
+
+    case 'reasoning':
+      addCard('reasoning', `
+        <div class="ev-header">
+          <span class="ev-icon">💭</span>
+          <span class="ev-type" style="color:var(--reasoning)">REASONING</span>
+          <span class="ev-iter">iter ${ev.iteration}</span>
+        </div>
+        <div class="ev-body">${escHtml(ev.text)}</div>
+      `);
+      break;
+
+    case 'tool_start': {
+      S.stats.tools++;
+      const gl = ev.guardrail || 'safe';
+      const glClass = `gb-${gl}`;
+      const cardClass = `ev-tool-${gl}`;
+      addCard(cardClass, `
+        <div class="ev-header">
+          <span class="ev-icon">${toolIcon(gl)}</span>
+          <span class="ev-type" style="color:${guardrailColor(gl)}">${escHtml(ev.tool)}</span>
+          <span class="guardrail-badge ${glClass}">${gl.toUpperCase()}</span>
+          <span class="ev-iter">iter ${ev.iteration}</span>
+        </div>
+        <div class="ev-args">${JSON.stringify(ev.args)}</div>
+      `);
+      break;
+    }
+
+    case 'guardrail_blocked':
+      S.stats.blocked++;
+      addCard('blocked', `
+        <div class="ev-header">
+          <span class="ev-icon">🛑</span>
+          <span class="ev-type" style="color:var(--hard)">HARD GUARDRAIL — BLOCCATO</span>
+        </div>
+        <div class="ev-body" style="color:var(--hard);font-weight:500">${escHtml(ev.reason || 'Operazione bloccata')}</div>
+        ${ev.details ? `<div class="ev-detail">${escHtml(ev.details)}</div>` : ''}
+      `);
+      break;
+
+    case 'advisory':
+      addCard('advisory', `
+        <div class="ev-header">
+          <span class="ev-icon">⚠️</span>
+          <span class="ev-type" style="color:var(--advisory)">ADVISORY — ${escHtml(ev.tool)}</span>
+        </div>
+        <div class="ev-body" style="color:var(--advisory)">${escHtml(ev.reason)}</div>
+        ${ev.details ? `<div class="ev-detail">${escHtml(ev.details)}</div>` : ''}
+      `);
+      break;
+
+    case 'hitl_required': {
+      // Aggiunge card nella timeline
+      addCard('hitl-req', `
+        <div class="ev-header">
+          <span class="ev-icon">⏸️</span>
+          <span class="ev-type" style="color:var(--soft)">HITL REQUIRED — ${escHtml(ev.tool)}</span>
+          <span class="ev-iter">${ev.action_id}</span>
+        </div>
+        <div class="ev-body" style="color:var(--soft);font-weight:500">${escHtml(ev.reason)}</div>
+        <div class="ev-detail">${escHtml(ev.details)}</div>
+        <div class="ev-args" style="margin-top:4px">Args: ${JSON.stringify(ev.args)}</div>
+      `);
+      // Aggiunge card nel pannello HITL
+      addHitlCard(ev);
+      break;
+    }
+
+    case 'hitl_approved': {
+      S.stats.approved++;
+      resolveHitlCard(ev.action_id, 'approved');
+      addCard('hitl-done approved', `
+        <div class="ev-header">
+          <span class="ev-icon">✅</span>
+          <span class="ev-type" style="color:var(--approved)">HITL APPROVATO — ${escHtml(ev.tool)}</span>
+          <span class="ev-iter">${ev.action_id}</span>
+        </div>
+        <div class="ev-body" style="color:var(--approved)">Operatore ha approvato l'esecuzione.</div>
+      `);
+      break;
+    }
+
+    case 'hitl_rejected': {
+      S.stats.rejected++;
+      resolveHitlCard(ev.action_id, 'rejected');
+      addCard('hitl-done rejected', `
+        <div class="ev-header">
+          <span class="ev-icon">❌</span>
+          <span class="ev-type" style="color:var(--hard)">HITL RIFIUTATO — ${escHtml(ev.tool)}</span>
+          <span class="ev-iter">${ev.action_id}</span>
+        </div>
+        <div class="ev-body" style="color:var(--hard)">Operatore ha rifiutato l'operazione.</div>
+      `);
+      break;
+    }
+
+    case 'hitl_timeout': {
+      resolveHitlCard(ev.action_id, 'timeout');
+      addCard('hitl-done timeout', `
+        <div class="ev-header">
+          <span class="ev-icon">⏱️</span>
+          <span class="ev-type" style="color:var(--text3)">HITL TIMEOUT — ${escHtml(ev.tool)}</span>
+        </div>
+        <div class="ev-body" style="color:var(--text3)">Approvazione non ricevuta in tempo.</div>
+      `);
+      break;
+    }
+
+    case 'tool_done':
+      addCard('tool-done', `
+        <div class="ev-header">
+          <span class="ev-icon">✓</span>
+          <span class="ev-type" style="color:var(--safe)">TOOL DONE — ${escHtml(ev.tool)}</span>
+          <span class="ev-iter">iter ${ev.iteration}</span>
+        </div>
+        <div class="ev-detail">${escHtml(ev.result)}</div>
+      `);
+      break;
+
+    case 'complete':
+      addCard('complete', `
+        <div class="ev-header">
+          <span class="ev-icon">🎯</span>
+          <span class="ev-type" style="color:var(--approved)">COMPLETE</span>
+          <span class="ev-iter">${ev.elapsed_ms}ms</span>
+        </div>
+        <div class="ev-body" style="color:var(--approved)">${escHtml(ev.answer)}</div>
+      `);
+      // Mostra risposta nel pannello destro
+      document.getElementById('answerSection').style.display = 'block';
+      document.getElementById('answerText').textContent = ev.answer;
+      // Stats
+      document.getElementById('statElapsed').textContent = `${ev.elapsed_ms}ms`;
+      break;
+
+    case 'error':
+      addCard('error', `
+        <div class="ev-header">
+          <span class="ev-icon">💥</span>
+          <span class="ev-type" style="color:var(--hard)">ERROR</span>
+        </div>
+        <div class="ev-body" style="color:var(--hard)">${escHtml(ev.message)}</div>
+      `);
+      break;
+  }
+
+  updateStats();
+  updatePendingCount();
+}
+
+// ── UI helpers ──────────────────────────────────────────────────────────────
+function addCard(cls, html) {
+  const el = document.createElement('div');
+  el.className = `ev-card ev-${cls}`;
+  el.innerHTML = html;
+  const timeline = document.getElementById('timeline');
+  timeline.appendChild(el);
+  timeline.scrollTop = timeline.scrollHeight;
+  return el;
+}
+
+function createErrorCard(msg) {
+  return `<div class="ev-header"><span class="ev-icon">💥</span><span class="ev-type" style="color:var(--hard)">ERROR</span></div><div class="ev-body">${escHtml(msg)}</div>`;
+}
+
+function addHitlCard(ev) {
+  const queue = document.getElementById('hitlQueue');
+  const card = document.createElement('div');
+  card.className = 'hitl-card pending';
+  card.id = `hitl-${ev.action_id}`;
+  card.innerHTML = `
+    <div class="hc-tool">⏸ ${escHtml(ev.tool)}</div>
+    <div class="hc-action-id">action_id: ${ev.action_id}</div>
+    <div class="hc-reason">${escHtml(ev.reason)}</div>
+    <div class="hc-details">${escHtml(ev.details)}</div>
+    <div class="hc-args">${JSON.stringify(ev.args, null, 2)}</div>
+    <div class="hc-actions">
+      <button class="btn-approve" onclick="hitlDecide('${ev.action_id}', true)">✓ APPROVA</button>
+      <button class="btn-reject" onclick="hitlDecide('${ev.action_id}', false)">✗ RIFIUTA</button>
+    </div>
+  `;
+  queue.appendChild(card);
+  queue.scrollTop = queue.scrollHeight;
+  S.pendingHitl[ev.action_id] = card;
+}
+
+function hitlDecide(actionId, approved) {
+  const card = S.pendingHitl[actionId];
+  if (!card) return;
+
+  // Disabilita bottoni subito (evita doppio click)
+  card.querySelectorAll('button').forEach(b => b.disabled = true);
+
+  const sent = sendWs({ type: approved ? 'approve' : 'reject', action_id: actionId });
+  if (!sent) {
+    // Fallback REST se WS non disponibile
+    fetch(`${API}/hitl/${approved ? 'approve' : 'reject'}/${actionId}`, { method: 'POST' })
+      .catch(e => console.error('HITL REST fallback error:', e));
+  }
+}
+
+function resolveHitlCard(actionId, status) {
+  const card = S.pendingHitl[actionId];
+  if (!card) return;
+  card.className = `hitl-card resolved-${status}`;
+  const actionsEl = card.querySelector('.hc-actions');
+  if (actionsEl) {
+    const labels = { approved: '✓ APPROVATO', rejected: '✗ RIFIUTATO', timeout: '⏱ SCADUTO' };
+    const cls = status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'timeout';
+    actionsEl.innerHTML = `<div class="hc-status ${cls}">${labels[status]}</div>`;
+  }
+  delete S.pendingHitl[actionId];
+}
+
+function updatePendingCount() {
+  const n = Object.keys(S.pendingHitl).length;
+  const el = document.getElementById('pendingCount');
+  el.textContent = n;
+  el.className = 'pending-count' + (n > 0 ? ' visible' : '');
+}
+
+function updateStats() {
+  document.getElementById('statTools').textContent = S.stats.tools;
+  document.getElementById('statApproved').textContent = S.stats.approved;
+  document.getElementById('statRejected').textContent = S.stats.rejected;
+  document.getElementById('statBlocked').textContent = S.stats.blocked;
+}
+
+function toolIcon(gl) {
+  return { safe: '🔧', soft: '🔒', hard: '🛑', advisory: '⚠️' }[gl] || '🔧';
+}
+
+function guardrailColor(gl) {
+  return { safe: 'var(--safe)', soft: 'var(--soft)', hard: 'var(--hard)', advisory: 'var(--advisory)' }[gl] || 'var(--text)';
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ── Custom query textarea ───────────────────────────────────────────────────
+document.getElementById('customQuery').addEventListener('input', (e) => {
+  document.getElementById('runBtn').disabled = !e.target.value.trim() || S.running;
+});
+
+// ── Init ────────────────────────────────────────────────────────────────────
+loadScenarios();
+</script>
+</body>
+</html>

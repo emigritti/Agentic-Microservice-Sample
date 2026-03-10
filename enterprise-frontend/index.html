@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Enterprise Agent · Smart Tool Selection</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root {
+  --bg:#0a0c10; --surface:#111318; --surface2:#1a1d24; --surface3:#20242e;
+  --border:#252830; --border2:#30343e;
+  --text:#e8eaf0; --text2:#8890a4; --text3:#555c6e;
+  --accent:#4f8ef7; --accent2:#7c6af7; --green:#2dce89; --yellow:#f5a623; --red:#f74f4f;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+  --sys-inv:#4f8ef7; --sys-hr:#2dce89; --sys-crm:#f5a623; --sys-fin:#a259f7;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+.app{display:grid;grid-template-rows:56px 1fr;min-height:100vh}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+.logo-icon{font-size:18px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 6px var(--accent)}50%{box-shadow:0 0 16px var(--accent),0 0 32px var(--accent2)}}
+.header-right{display:flex;align-items:center;gap:12px}
+.header-badge{font-family:var(--mono);font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:4px;padding:2px 8px}
+.header-tag{font-family:var(--mono);font-size:10px;color:var(--accent2);border:1px solid rgba(124,106,247,.3);background:rgba(124,106,247,.08);border-radius:4px;padding:2px 8px;letter-spacing:.04em}
+
+/* Layout */
+main{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 56px);overflow:hidden}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar-section{padding:14px 16px;border-bottom:1px solid var(--border)}
+.sidebar-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.api-input{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:7px 10px;border-radius:6px;outline:none}
+.api-input:focus{border-color:var(--accent)}
+
+/* Scenario cards */
+.scenario-list{display:flex;flex-direction:column;gap:5px}
+.scenario-card{padding:10px 12px;border-radius:8px;border:1px solid var(--border2);cursor:pointer;transition:all .15s;position:relative}
+.scenario-card:hover{border-color:var(--accent);background:rgba(79,142,247,.05)}
+.scenario-card.selected{border-color:var(--accent);background:rgba(79,142,247,.08)}
+.sc-header{display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap}
+.sc-id{font-family:var(--mono);font-size:10px;color:var(--text3);flex-shrink:0}
+.sc-title{font-size:12px;font-weight:500;flex:1;min-width:0}
+.sc-tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+.sys-tag{font-family:var(--mono);font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px;letter-spacing:.03em;border:1px solid}
+.sys-tag.inventory{color:var(--sys-inv);border-color:rgba(79,142,247,.4);background:rgba(79,142,247,.08)}
+.sys-tag.hr{color:var(--sys-hr);border-color:rgba(45,206,137,.4);background:rgba(45,206,137,.08)}
+.sys-tag.crm{color:var(--sys-crm);border-color:rgba(245,166,35,.4);background:rgba(245,166,35,.08)}
+.sys-tag.finance{color:var(--sys-fin);border-color:rgba(162,89,247,.4);background:rgba(162,89,247,.08)}
+.sc-type{font-family:var(--mono);font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px;border:1px solid;flex-shrink:0}
+.sc-type.read{color:var(--text3);border-color:var(--border2);background:var(--surface2)}
+.sc-type.write{color:var(--yellow);border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.06)}
+.sc-desc{font-size:11px;color:var(--text3);line-height:1.4}
+
+/* Custom query */
+.custom-query-area{padding:14px 16px;border-bottom:1px solid var(--border)}
+.custom-toggle{font-family:var(--mono);font-size:11px;color:var(--text3);cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:8px;transition:color .15s}
+.custom-toggle:hover{color:var(--accent)}
+.custom-toggle.active{color:var(--accent)}
+.custom-textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--sans);font-size:12px;padding:8px 10px;border-radius:6px;outline:none;resize:vertical;min-height:80px;line-height:1.5}
+.custom-textarea:focus{border-color:var(--accent)}
+.custom-textarea::placeholder{color:var(--text3)}
+
+/* Run button */
+.run-section{padding:14px 16px;margin-top:auto;border-top:1px solid var(--border)}
+.run-btn{width:100%;padding:11px;border-radius:8px;border:none;cursor:pointer;font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.02em;background:var(--accent);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.run-btn:hover:not(:disabled){background:#6ba0f9;transform:translateY(-1px)}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.run-btn.running{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+.hint{text-align:center;color:var(--text3);font-size:11px;margin-top:8px}
+
+/* Content */
+.content{display:flex;flex-direction:column;overflow:hidden}
+
+/* Query display */
+.query-bar{padding:14px 24px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.query-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
+.query-text{font-size:13px;color:var(--text2);line-height:1.5;padding:8px 12px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;min-height:36px}
+.query-text.empty{color:var(--text3);font-style:italic}
+
+/* Systems bar */
+.systems-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 24px;flex-shrink:0;border-bottom:1px solid var(--border)}
+.sys-card{background:var(--surface2);border:1.5px solid var(--border2);border-radius:10px;padding:12px 14px;transition:all .3s;position:relative;overflow:hidden}
+.sys-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .3s;border-radius:8px}
+.sys-card.active{box-shadow:0 0 0 1px var(--sys-color),0 0 20px -4px var(--sys-color)}
+.sys-card.active::before{opacity:.06;background:var(--sys-color)}
+.sys-card.done{border-color:color-mix(in srgb,var(--sys-color) 60%,transparent)}
+.sys-card[data-sys="inventory"]{--sys-color:var(--sys-inv)}
+.sys-card[data-sys="hr"]{--sys-color:var(--sys-hr)}
+.sys-card[data-sys="crm"]{--sys-color:var(--sys-crm)}
+.sys-card[data-sys="finance"]{--sys-color:var(--sys-fin)}
+.sys-card-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sys-icon{font-size:18px;flex-shrink:0}
+.sys-name{font-weight:600;font-size:13px}
+.sys-count{margin-left:auto;font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:10px;background:var(--surface3);border:1px solid var(--border2);color:var(--text3);transition:all .3s}
+.sys-card.active .sys-count,.sys-card.done .sys-count{background:color-mix(in srgb,var(--sys-color) 15%,transparent);border-color:color-mix(in srgb,var(--sys-color) 40%,transparent);color:var(--sys-color)}
+.sys-tools{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.sys-tool-name{font-family:var(--mono);font-size:10px;color:var(--text3);padding:1px 0;transition:color .3s}
+.sys-card.active .sys-tool-name,.sys-card.done .sys-tool-name{color:var(--text2)}
+.sys-status{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10px;color:var(--text3);transition:color .3s}
+.sys-dot{width:6px;height:6px;border-radius:50%;background:var(--border2);transition:all .3s;flex-shrink:0}
+.sys-card.active .sys-dot{background:var(--sys-color);box-shadow:0 0 6px var(--sys-color);animation:sysPulse 1.2s ease-in-out infinite}
+@keyframes sysPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.4)}}
+.sys-card.done .sys-dot{background:var(--sys-color)}
+.sys-card.active .sys-status,.sys-card.done .sys-status{color:var(--sys-color)}
+
+/* Tab area */
+.tab-area{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;flex-shrink:0}
+.tab{padding:12px 18px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-1px;display:flex;align-items:center;gap:6px}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-body{flex:1;overflow-y:auto;padding:20px 24px}
+
+/* Empty state */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text3);text-align:center;padding:40px}
+.empty-icon{font-size:40px;opacity:.25}
+
+/* Execution log */
+.exec-log{display:flex;flex-direction:column;gap:10px}
+
+/* Reasoning card */
+.reasoning-card{background:rgba(124,106,247,.06);border:1px solid rgba(124,106,247,.2);border-radius:8px;padding:12px 14px;animation:fadeUp .3s ease}
+.reasoning-header{font-family:var(--mono);font-size:10px;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.reasoning-text{font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Tool card */
+.tool-card{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;overflow:hidden;animation:fadeUp .3s ease;border-left:3px solid var(--tc-color, var(--border2))}
+.tool-card[data-sys="inventory"]{--tc-color:var(--sys-inv)}
+.tool-card[data-sys="hr"]{--tc-color:var(--sys-hr)}
+.tool-card[data-sys="crm"]{--tc-color:var(--sys-crm)}
+.tool-card[data-sys="finance"]{--tc-color:var(--sys-fin)}
+.tool-card-header{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border)}
+.tool-icon{font-size:15px;flex-shrink:0}
+.tool-name-label{font-weight:600;font-size:12px}
+.tool-fn{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:1px 5px}
+.sys-badge{font-family:var(--mono);font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px;border:1px solid;margin-left:4px}
+.sys-badge.inventory{color:var(--sys-inv);border-color:rgba(79,142,247,.35);background:rgba(79,142,247,.08)}
+.sys-badge.hr{color:var(--sys-hr);border-color:rgba(45,206,137,.35);background:rgba(45,206,137,.08)}
+.sys-badge.crm{color:var(--sys-crm);border-color:rgba(245,166,35,.35);background:rgba(245,166,35,.08)}
+.sys-badge.finance{color:var(--sys-fin);border-color:rgba(162,89,247,.35);background:rgba(162,89,247,.08)}
+.tool-status-tag{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 7px;border-radius:3px}
+.tag-running{background:rgba(79,142,247,.1);color:var(--accent);border:1px solid rgba(79,142,247,.2)}
+.tag-done{background:rgba(45,206,137,.1);color:var(--green);border:1px solid rgba(45,206,137,.2)}
+.tag-error{background:rgba(247,79,79,.1);color:var(--red);border:1px solid rgba(247,79,79,.2)}
+.tool-card-body{display:flex;flex-direction:column}
+.tool-row{display:flex;font-family:var(--mono);font-size:11px;border-bottom:1px solid var(--border)}
+.tool-row:last-child{border-bottom:none}
+.tool-row-key{color:var(--text3);padding:5px 10px;border-right:1px solid var(--border);background:var(--surface);flex-shrink:0;width:52px;font-size:10px}
+.tool-row-val{color:var(--text2);padding:5px 10px;word-break:break-word;line-height:1.5;flex:1;font-size:10px}
+.tool-row-val.ok{color:var(--green)}
+.tool-row-val.err{color:var(--red)}
+
+/* Thinking indicator */
+.thinking-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(79,142,247,.04);border:1px solid rgba(79,142,247,.12);border-radius:8px;color:var(--accent2);font-size:11px;font-family:var(--mono)}
+.dots{display:flex;gap:4px}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--accent2);animation:bounce 1.2s ease-in-out infinite}
+.dot:nth-child(2){animation-delay:.2s}
+.dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Parallel badge */
+.parallel-badge{font-family:var(--mono);font-size:9px;color:var(--accent2);background:rgba(124,106,247,.1);border:1px solid rgba(124,106,247,.2);border-radius:3px;padding:1px 5px}
+
+/* Answer tab */
+.answer-card{max-width:760px}
+.answer-header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:10px;border:1.5px solid rgba(45,206,137,.25);background:rgba(45,206,137,.04);margin-bottom:20px}
+.answer-icon{font-size:24px}
+.answer-title{font-size:15px;font-weight:600}
+.answer-elapsed{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text3)}
+.answer-systems{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.answer-body{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:18px;font-size:13px;line-height:1.8;color:var(--text2);white-space:pre-wrap}
+.answer-body strong{color:var(--text);font-weight:600}
+
+/* Utilities */
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ── Costanti di sistema ────────────────────────────────────────────────────────
+const SYSTEMS = {
+  inventory: { icon: '📦', label: 'Inventory',  color: '#4f8ef7', tools: ['check_stock','create_reorder'] },
+  hr:        { icon: '👥', label: 'HR',          color: '#2dce89', tools: ['get_employee_info','get_team_status'] },
+  crm:       { icon: '💼', label: 'CRM',         color: '#f5a623', tools: ['get_account_info','get_account_deals'] },
+  finance:   { icon: '💰', label: 'Finance',     color: '#a259f7', tools: ['get_invoice','send_payment_reminder'] },
+};
+
+const SYS_LABELS = {
+  check_stock: 'Verifica Stock', create_reorder: 'Crea Riordino',
+  get_employee_info: 'Info Dipendente', get_team_status: 'Status Team',
+  get_account_info: 'Info Account', get_account_deals: 'Deal Account',
+  get_invoice: 'Recupera Fattura', send_payment_reminder: 'Invia Sollecito',
+};
+
+const TOOL_WRITE = new Set(['create_reorder','send_payment_reminder']);
+
+// ── State ──────────────────────────────────────────────────────────────────────
+const S = {
+  apiUrl: localStorage.getItem('enterpriseApiUrl') || 'http://localhost:8004',
+  scenarios: [],
+  selected: null,     // scenario object
+  customMode: false,  // true = usa custom query
+  customText: '',     // custom query text
+  tab: 'execution',
+  running: false,
+  thinking: false,
+  events: [],
+  sysState: {         // per ogni sistema: { state: 'idle'|'active'|'done', calls: N }
+    inventory: { state: 'idle', calls: 0 },
+    hr:        { state: 'idle', calls: 0 },
+    crm:       { state: 'idle', calls: 0 },
+    finance:   { state: 'idle', calls: 0 },
+  },
+  answer: null,
+  elapsed: null,
+  es: null,
+};
+
+function activeQuery() {
+  if (S.customMode) return S.customText.trim();
+  return S.selected ? S.selected.query : '';
+}
+
+function resetRun() {
+  S.thinking = false;
+  S.events = [];
+  S.answer = null;
+  S.elapsed = null;
+  for (const k of Object.keys(S.sysState)) {
+    S.sysState[k] = { state: 'idle', calls: 0 };
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s == null ? '—' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toolSystem(toolName) {
+  for (const [sys, info] of Object.entries(SYSTEMS)) {
+    if (info.tools.includes(toolName)) return sys;
+  }
+  return 'unknown';
+}
+
+function fmtArgs(args) {
+  if (!args || Object.keys(args).length === 0) return '—';
+  return Object.entries(args).map(([k,v]) => `${k}: ${v}`).join(' · ');
+}
+
+function fmtResult(raw) {
+  if (!raw) return '—';
+  try {
+    const d = JSON.parse(raw.replace(/'/g, '"').replace(/True/g,'true').replace(/False/g,'false').replace(/None/g,'null'));
+    if (d.error) return `❌ ${d.error}`;
+    if (d.sent === false) return `— ${d.reason || 'non inviato'}`;
+    if (d.sent === true) return `✓ Sollecito ${d.reminder_id} inviato a ${d.contact_email}`;
+    if (d.order_id) return `✓ ${d.order_id} creato · ${d.product_name} ×${d.quantity} · €${d.total_value}`;
+    if (d.stock !== undefined) return `Stock: ${d.stock} pz (min: ${d.min_stock}) · ${d.stock_level}`;
+    if (d.status === 'overdue') return `⚠ Scaduta ${d.days_overdue}gg · €${d.amount} · ${d.account_name}`;
+    if (d.status === 'paid') return `✓ Pagata · €${d.amount}`;
+    if (d.status === 'pending') return `⏳ In attesa · €${d.amount}`;
+    if (d.deals) return `${d.deals.length} deal · valore aperto: €${d.total_open_value?.toLocaleString('it-IT')}`;
+    if (d.name && d.role) return `${d.name} · ${d.role} · ${d.team_id}`;
+    if (d.capacity_pct) return `Capacità: ${d.capacity_pct}% · Disponibilità: ${d.availability}`;
+    if (d.tier) return `${d.name} [${d.tier}] · Valore: €${d.annual_value?.toLocaleString('it-IT')}`;
+    return raw.substring(0, 180) + (raw.length > 180 ? '…' : '');
+  } catch {
+    return raw.substring(0, 180) + (raw.length > 180 ? '…' : '');
+  }
+}
+
+function isResultError(raw) {
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw.replace(/'/g,'"').replace(/True/g,'true').replace(/False/g,'false').replace(/None/g,'null'));
+    return !!d.error;
+  } catch { return false; }
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────────
+function render() {
+  document.getElementById('root').innerHTML = buildHtml();
+  bind();
+}
+
+function buildHtml() {
+  return `<div class="app">${buildHeader()}<main>${buildSidebar()}${buildContent()}</main></div>`;
+}
+
+function buildHeader() {
+  return `<header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <span class="logo-icon">🏢</span>
+      Enterprise Agent
+    </div>
+    <div class="header-right">
+      <span class="header-tag">SMART TOOL SELECTION</span>
+      <span class="header-badge">4 Business Systems · FastAPI + LangChain + Claude</span>
+    </div>
+  </header>`;
+}
+
+function buildSidebar() {
+  const scenarioCards = S.scenarios.map(sc => {
+    const sel = (!S.customMode && S.selected?.id === sc.id) ? ' selected' : '';
+    const sysTags = (sc.systems || []).map(s =>
+      `<span class="sys-tag ${s}">${SYSTEMS[s]?.icon || ''} ${s}</span>`
+    ).join('');
+    const typeTag = `<span class="sc-type ${sc.type}">${sc.type === 'write' ? '✎ write' : '○ read'}</span>`;
+    return `<div class="scenario-card${sel}" data-id="${sc.id}">
+      <div class="sc-header">
+        <span class="sc-id">${esc(sc.id)}</span>
+        ${typeTag}
+      </div>
+      <div class="sc-tags">${sysTags}</div>
+      <div class="sc-title">${esc(sc.title)}</div>
+      <div class="sc-desc">${esc(sc.description)}</div>
+    </div>`;
+  }).join('');
+
+  const scenarioList = S.scenarios.length === 0
+    ? `<div style="color:var(--text3);font-size:12px">Caricamento scenari... <span style="color:var(--accent);cursor:pointer" id="reloadBtn">↻ Riprova</span></div>`
+    : `<div class="scenario-list">${scenarioCards}</div>`;
+
+  const customActiveCls = S.customMode ? ' active' : '';
+  const customArea = `<div class="custom-query-area">
+    <div class="custom-toggle${customActiveCls}" id="customToggle">
+      ${S.customMode ? '▼' : '▶'} Query personalizzata
+    </div>
+    ${S.customMode ? `<textarea class="custom-textarea" id="customInput" placeholder="Scrivi la tua query in linguaggio naturale...">${esc(S.customText)}</textarea>` : ''}
+  </div>`;
+
+  const canRun = !!activeQuery() && !S.running;
+  const btnContent = S.running
+    ? `<div class="spinner"></div> Agente in esecuzione...`
+    : `▶ Esegui Query`;
+
+  return `<aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Agent Service URL</div>
+      <input class="api-input" id="apiUrl" type="text" value="${esc(S.apiUrl)}"/>
+    </div>
+    <div class="sidebar-section" style="flex:1;overflow-y:auto">
+      <div class="sidebar-label">Scenari di test</div>
+      ${scenarioList}
+    </div>
+    ${customArea}
+    <div class="run-section">
+      <button class="run-btn ${S.running ? 'running' : ''}" id="runBtn" ${!canRun ? 'disabled' : ''}>${btnContent}</button>
+      ${!activeQuery() && !S.running ? `<div class="hint">Seleziona uno scenario o scrivi una query</div>` : ''}
+    </div>
+  </aside>`;
+}
+
+function buildContent() {
+  const q = activeQuery();
+  const queryDisplay = q
+    ? `<div class="query-text">${esc(q)}</div>`
+    : `<div class="query-text empty">— seleziona uno scenario o scrivi una query personalizzata —</div>`;
+
+  return `<div class="content">
+    <div class="query-bar">
+      <div class="query-label">Query attiva</div>
+      ${queryDisplay}
+    </div>
+    <div class="systems-bar">
+      ${Object.entries(SYSTEMS).map(([key, info]) => buildSysCard(key, info)).join('')}
+    </div>
+    <div class="tab-area">
+      ${buildTabs()}
+      <div class="tab-body">
+        ${S.tab === 'execution' ? buildExecutionTab() : buildAnswerTab()}
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildSysCard(key, info) {
+  const st = S.sysState[key];
+  const stateClass = st.state !== 'idle' ? ` ${st.state}` : '';
+  const statusText = st.state === 'active' ? '⟳ chiamato' : st.state === 'done' ? `✓ ${st.calls} call${st.calls>1?'s':''}` : '○ in attesa';
+  const countHtml = st.calls > 0 ? `<div class="sys-count">${st.calls}×</div>` : `<div class="sys-count">—</div>`;
+  return `<div class="sys-card${stateClass}" data-sys="${key}">
+    <div class="sys-card-top">
+      <span class="sys-icon">${info.icon}</span>
+      <span class="sys-name">${info.label}</span>
+      ${countHtml}
+    </div>
+    <div class="sys-tools">
+      ${info.tools.map(t => `<div class="sys-tool-name">${t}</div>`).join('')}
+    </div>
+    <div class="sys-status">
+      <div class="sys-dot"></div>
+      ${statusText}
+    </div>
+  </div>`;
+}
+
+function buildTabs() {
+  const evtCount = S.events.length;
+  const cnt = evtCount > 0 ? ` <span style="font-family:var(--mono);font-size:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:1px 6px;color:var(--text3)">${evtCount}</span>` : '';
+  return `<div class="tabs">
+    <div class="tab ${S.tab==='execution'?'active':''}" data-tab="execution">Esecuzione Agente${cnt}</div>
+    <div class="tab ${S.tab==='answer'?'active':''}" data-tab="answer">Risposta${S.answer ? ' ✓' : ''}</div>
+  </div>`;
+}
+
+function buildExecutionTab() {
+  if (S.events.length === 0 && !S.running) {
+    return `<div class="empty">
+      <div class="empty-icon">🤖</div>
+      <p style="font-size:15px">Seleziona uno scenario e avvia l'esecuzione</p>
+      <p>L'agente sceglier&agrave; autonomamente quali sistemi interrogare</p>
+      <p style="font-family:var(--mono);font-size:11px;margin-top:8px;color:var(--text3)">
+        📦 Inventory &nbsp; 👥 HR &nbsp; 💼 CRM &nbsp; 💰 Finance
+      </p>
+    </div>`;
+  }
+
+  const cards = S.events.map(ev => {
+    if (ev.type === 'reasoning') {
+      return `<div class="reasoning-card">
+        <div class="reasoning-header">🧠 Ragionamento Agente</div>
+        <div class="reasoning-text">${esc(ev.text)}</div>
+      </div>`;
+    }
+    if (ev.type === 'tool_start') {
+      const sys = ev.system || 'unknown';
+      const sysInfo = SYSTEMS[sys] || { icon: '⚙️', label: sys };
+      const argStr = fmtArgs(ev.args);
+      const parallelBadge = ev.parallel ? `<span class="parallel-badge">∥ parallelo</span>` : '';
+      return `<div class="tool-card" data-sys="${sys}">
+        <div class="tool-card-header">
+          <span class="tool-icon">${sysInfo.icon}</span>
+          <span class="tool-name-label">${SYS_LABELS[ev.tool] || ev.tool}</span>
+          <span class="tool-fn">${ev.tool}</span>
+          <span class="sys-badge ${sys}">${sys}</span>
+          ${parallelBadge}
+          <span class="tool-status-tag tag-running">⟳ esecuzione</span>
+        </div>
+        <div class="tool-card-body">
+          <div class="tool-row">
+            <div class="tool-row-key">input</div>
+            <div class="tool-row-val">${esc(argStr)}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+    if (ev.type === 'tool_done') {
+      const sys = ev.system || toolSystem(ev.tool);
+      const sysInfo = SYSTEMS[sys] || { icon: '⚙️', label: sys };
+      const isErr = isResultError(ev.result);
+      const tagCls = isErr ? 'tag-error' : 'tag-done';
+      const tagTxt = isErr ? '✗ errore' : (TOOL_WRITE.has(ev.tool) ? '✎ eseguito' : '✓ completato');
+      const resultStr = fmtResult(ev.result);
+      const valCls = isErr ? 'err' : 'ok';
+      return `<div class="tool-card" data-sys="${sys}">
+        <div class="tool-card-header">
+          <span class="tool-icon">${sysInfo.icon}</span>
+          <span class="tool-name-label">${SYS_LABELS[ev.tool] || ev.tool}</span>
+          <span class="tool-fn">${ev.tool}</span>
+          <span class="sys-badge ${sys}">${sys}</span>
+          <span class="tool-status-tag ${tagCls}">${tagTxt}</span>
+        </div>
+        <div class="tool-card-body">
+          <div class="tool-row">
+            <div class="tool-row-key">output</div>
+            <div class="tool-row-val ${valCls}">${esc(resultStr)}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+    return '';
+  }).filter(Boolean).join('');
+
+  const thinking = S.thinking ? `<div class="thinking-bar">
+    <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    Claude sta analizzando i dati e selezionando il prossimo tool...
+  </div>` : '';
+
+  return `<div class="exec-log">${cards}${thinking}</div>`;
+}
+
+function buildAnswerTab() {
+  if (!S.answer) {
+    return `<div class="empty">
+      <div class="empty-icon">📄</div>
+      <p>La risposta dell'agente apparir&agrave; qui al termine dell'esecuzione</p>
+    </div>`;
+  }
+
+  const elapsed = S.elapsed ? `${(S.elapsed / 1000).toFixed(1)}s` : '—';
+
+  // Sistemi coinvolti
+  const usedSystems = Object.entries(S.sysState)
+    .filter(([,v]) => v.calls > 0)
+    .map(([k]) => k);
+
+  const sysTags = usedSystems.map(s =>
+    `<span class="sys-tag ${s}">${SYSTEMS[s].icon} ${SYSTEMS[s].label} (${S.sysState[s].calls}×)</span>`
+  ).join('');
+
+  // Formatta la risposta con bold
+  const formattedAnswer = esc(S.answer)
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[(CRM|HR|Magazzino|Inventory|Finance|Contabilit[àa])\]/g, '<span style="font-family:var(--mono);font-size:10px;background:var(--surface3);border:1px solid var(--border2);border-radius:3px;padding:1px 4px;color:var(--text3)">[$1]</span>');
+
+  return `<div class="answer-card">
+    <div class="answer-header">
+      <span class="answer-icon">✅</span>
+      <div>
+        <div class="answer-title">Risposta agente</div>
+        <div style="font-size:11px;color:var(--green);margin-top:2px">
+          ${usedSystems.length} sistem${usedSystems.length > 1 ? 'i' : 'a'} integrat${usedSystems.length > 1 ? 'i' : 'o'}
+        </div>
+      </div>
+      <span class="answer-elapsed">⏱ ${elapsed}</span>
+    </div>
+    ${sysTags ? `<div class="answer-systems">${sysTags}</div>` : ''}
+    <div class="answer-body">${formattedAnswer}</div>
+  </div>`;
+}
+
+// ── Event handlers ─────────────────────────────────────────────────────────────
+function bind() {
+  const apiInput = document.getElementById('apiUrl');
+  if (apiInput) apiInput.addEventListener('change', () => {
+    S.apiUrl = apiInput.value.trim();
+    localStorage.setItem('enterpriseApiUrl', S.apiUrl);
+  });
+
+  const reloadBtn = document.getElementById('reloadBtn');
+  if (reloadBtn) reloadBtn.addEventListener('click', loadScenarios);
+
+  document.querySelectorAll('.scenario-card').forEach(el =>
+    el.addEventListener('click', () => {
+      S.selected = S.scenarios.find(s => s.id === el.dataset.id) || null;
+      S.customMode = false;
+      if (!S.running) resetRun();
+      render();
+    })
+  );
+
+  const customToggle = document.getElementById('customToggle');
+  if (customToggle) customToggle.addEventListener('click', () => {
+    S.customMode = !S.customMode;
+    if (S.customMode) { S.selected = null; }
+    if (!S.running) resetRun();
+    render();
+    if (S.customMode) {
+      const ci = document.getElementById('customInput');
+      if (ci) ci.focus();
+    }
+  });
+
+  const customInput = document.getElementById('customInput');
+  if (customInput) customInput.addEventListener('input', () => {
+    S.customText = customInput.value;
+    render();
+  });
+
+  document.querySelectorAll('.tab').forEach(el =>
+    el.addEventListener('click', () => { S.tab = el.dataset.tab; render(); })
+  );
+
+  const runBtn = document.getElementById('runBtn');
+  if (runBtn) runBtn.addEventListener('click', runAgent);
+}
+
+// ── SSE Execution ──────────────────────────────────────────────────────────────
+function runAgent() {
+  const q = activeQuery();
+  if (!q || S.running) return;
+  if (S.es) { S.es.close(); S.es = null; }
+
+  S.running = true;
+  S.tab = 'execution';
+  resetRun();
+  render();
+
+  const url = `${S.apiUrl}/query/stream?q=${encodeURIComponent(q)}`;
+  const es = new EventSource(url);
+  S.es = es;
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start' || ev.type === 'thinking') {
+      S.thinking = true;
+      render();
+    }
+    else if (ev.type === 'reasoning') {
+      S.thinking = false;
+      if (ev.text && ev.text.trim()) {
+        S.events.push(ev);
+      }
+      render();
+    }
+    else if (ev.type === 'tool_start') {
+      S.thinking = false;
+      const sys = ev.system || toolSystem(ev.tool);
+      if (S.sysState[sys]) {
+        S.sysState[sys].state = 'active';
+        S.sysState[sys].calls += 1;
+      }
+      S.events.push({ type: 'tool_start', tool: ev.tool, system: sys, args: ev.args || {}, parallel: ev.parallel });
+      render();
+    }
+    else if (ev.type === 'tool_done') {
+      const sys = ev.system || toolSystem(ev.tool);
+      if (S.sysState[sys]) {
+        // Controlla se ci sono ancora tool attivi per questo sistema
+        const stillActive = S.events.some(e2 => e2.type === 'tool_start' && toolSystem(e2.tool) === sys
+          && !S.events.some(e3 => e3.type === 'tool_done' && e3.tool === e2.tool));
+        S.sysState[sys].state = 'done';
+      }
+      // Sostituisci tool_start con tool_done nella lista eventi
+      const idx = [...S.events].map(e2 => e2.tool).lastIndexOf(ev.tool);
+      if (idx !== -1 && S.events[idx].type === 'tool_start') {
+        S.events[idx] = { type: 'tool_done', tool: ev.tool, system: sys, result: ev.result };
+      } else {
+        S.events.push({ type: 'tool_done', tool: ev.tool, system: sys, result: ev.result });
+      }
+      render();
+    }
+    else if (ev.type === 'complete') {
+      S.running = false;
+      S.thinking = false;
+      S.elapsed = ev.elapsed_ms;
+      S.answer = ev.answer || '';
+      es.close(); S.es = null;
+      render();
+      if (ev.answer) setTimeout(() => { S.tab = 'answer'; render(); }, 900);
+    }
+    else if (ev.type === 'error') {
+      S.running = false;
+      S.thinking = false;
+      S.events.push({ type: 'reasoning', text: `❌ Errore: ${ev.message}` });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+
+  es.onerror = () => {
+    if (S.running) {
+      S.running = false; S.thinking = false;
+      S.events.push({ type: 'reasoning', text: '❌ Connessione SSE interrotta' });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+}
+
+// ── Load scenarios ─────────────────────────────────────────────────────────────
+async function loadScenarios() {
+  try {
+    const r = await fetch(`${S.apiUrl}/scenarios`);
+    const d = await r.json();
+    S.scenarios = d.scenarios || [];
+    render();
+  } catch (e) {
+    console.error('Impossibile caricare scenari:', e);
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+resetRun();
+render();
+loadScenarios();
+</script>
+</body>
+</html>

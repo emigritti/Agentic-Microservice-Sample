@@ -1,0 +1,10 @@
+# Ambiente e Segreti
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Se usi pacchetti che generano file di log degli errori
+.env.sample
+!.env.example

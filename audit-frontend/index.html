@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Audit Agent · Osservabilità &amp; Tracciabilità</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root {
+  --bg:#0a0c10; --surface:#111318; --surface2:#1a1d24; --surface3:#20242e;
+  --border:#252830; --border2:#30343e;
+  --text:#e8eaf0; --text2:#8890a4; --text3:#555c6e;
+  --accent:#4f8ef7; --accent2:#7c6af7; --green:#16a34a; --yellow:#d97706; --red:#f74f4f; --blue:#2563eb;
+  --thinking:#7c3aed; --thinking-bg:rgba(124,58,237,.08); --thinking-border:rgba(124,58,237,.25);
+  --tool:#0d9488; --tool-bg:rgba(13,148,136,.08); --tool-border:rgba(13,148,136,.25);
+  --approved:#16a34a; --escalated:#d97706; --integration:#2563eb;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+.app{display:grid;grid-template-rows:56px 1fr;min-height:100vh}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+.logo-icon{font-size:18px}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--thinking);animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 6px var(--thinking)}50%{box-shadow:0 0 16px var(--thinking),0 0 32px var(--accent2)}}
+.header-right{display:flex;align-items:center;gap:10px}
+.header-badge{font-family:var(--mono);font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:4px;padding:2px 8px}
+.header-tag{font-family:var(--mono);font-size:10px;color:var(--thinking);border:1px solid rgba(124,58,237,.3);background:rgba(124,58,237,.08);border-radius:4px;padding:2px 8px;letter-spacing:.04em}
+
+/* Layout 3-panel */
+main{display:grid;grid-template-columns:240px 1fr 280px;height:calc(100vh - 56px);overflow:hidden}
+
+/* ── LEFT PANEL ── */
+.left-panel{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.panel-section{padding:12px 14px;border-bottom:1px solid var(--border)}
+.panel-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+.api-input{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:6px 9px;border-radius:5px;outline:none}
+.api-input:focus{border-color:var(--thinking)}
+
+/* Scenario cards */
+.scenario-list{display:flex;flex-direction:column;gap:4px}
+.scenario-card{padding:9px 11px;border-radius:7px;border:1px solid var(--border2);cursor:pointer;transition:all .15s}
+.scenario-card:hover{border-color:var(--thinking);background:var(--thinking-bg)}
+.scenario-card.selected{border-color:var(--thinking);background:var(--thinking-bg)}
+.sc-top{display:flex;align-items:center;gap:5px;margin-bottom:3px}
+.sc-id{font-family:var(--mono);font-size:9px;color:var(--text3)}
+.sc-badge{font-family:var(--mono);font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px;border:1px solid;margin-left:auto}
+.badge-green{color:var(--approved);border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.08)}
+.badge-amber{color:var(--escalated);border-color:rgba(217,119,6,.35);background:rgba(217,119,6,.08)}
+.badge-blue{color:var(--integration);border-color:rgba(37,99,235,.35);background:rgba(37,99,235,.08)}
+.sc-title{font-size:11px;font-weight:500}
+.sc-desc{font-size:10px;color:var(--text3);line-height:1.4;margin-top:2px}
+.sc-hint{font-size:10px;color:var(--text3);font-style:italic;margin-top:3px;padding:3px 6px;background:var(--surface2);border-radius:3px;border:1px solid var(--border)}
+
+/* Custom query */
+.custom-toggle{font-family:var(--mono);font-size:10px;color:var(--text3);cursor:pointer;display:flex;align-items:center;gap:5px;transition:color .15s}
+.custom-toggle:hover,.custom-toggle.active{color:var(--thinking)}
+.custom-textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--sans);font-size:11px;padding:7px 9px;border-radius:5px;outline:none;resize:vertical;min-height:70px;line-height:1.5;margin-top:6px}
+.custom-textarea:focus{border-color:var(--thinking)}
+.custom-textarea::placeholder{color:var(--text3)}
+
+/* Run button */
+.run-section{padding:12px 14px;margin-top:auto;border-top:1px solid var(--border)}
+.run-btn{width:100%;padding:10px;border-radius:7px;border:none;cursor:pointer;font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.02em;background:var(--thinking);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:7px}
+.run-btn:hover:not(:disabled){background:#6d28d9;transform:translateY(-1px)}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.run-btn.running{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+
+/* Legend */
+.legend-list{display:flex;flex-direction:column;gap:4px}
+.legend-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text2)}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── CENTER PANEL ── */
+.center-panel{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border)}
+
+/* Query bar */
+.query-bar{padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.query-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+.query-text{font-size:12px;color:var(--text2);padding:7px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:5px;min-height:32px;line-height:1.5}
+.query-text.empty{color:var(--text3);font-style:italic}
+
+/* Thought process timeline */
+.timeline-header{padding:10px 20px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.timeline-title{font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:7px}
+.timeline-subtitle{font-family:var(--mono);font-size:10px;color:var(--text3)}
+.timeline-body{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+
+/* Iteration group */
+.iter-group{display:flex;flex-direction:column;gap:8px}
+.iter-label{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:6px}
+.iter-line{flex:1;height:1px;background:var(--border)}
+
+/* Extended thinking block */
+.thinking-block{border:1px solid var(--thinking-border);border-radius:8px;overflow:hidden;animation:fadeUp .35s ease}
+.thinking-header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--thinking-bg);cursor:pointer;user-select:none}
+.thinking-icon{font-size:15px}
+.thinking-label{font-family:var(--mono);font-size:10px;color:var(--thinking);text-transform:uppercase;letter-spacing:.07em;font-weight:500}
+.thinking-badge{margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--thinking);background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.2);border-radius:3px;padding:1px 6px}
+.thinking-chevron{margin-left:4px;font-size:10px;color:var(--thinking);transition:transform .2s}
+.thinking-chevron.open{transform:rotate(180deg)}
+.thinking-body{padding:10px 12px;background:rgba(124,58,237,.04);border-top:1px solid var(--thinking-border);font-family:var(--mono);font-size:10px;color:rgba(200,170,255,.8);line-height:1.8;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto}
+.thinking-block.collapsed .thinking-body{display:none}
+
+/* Reasoning block */
+.reasoning-block{border:1px solid rgba(124,106,247,.2);border-radius:8px;padding:10px 13px;background:rgba(124,106,247,.05);animation:fadeUp .3s ease}
+.reasoning-header{font-family:var(--mono);font-size:10px;color:var(--accent2);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px;display:flex;align-items:center;gap:5px}
+.reasoning-text{font-size:12px;color:var(--text2);line-height:1.7;white-space:pre-wrap}
+
+/* Tool card */
+.tool-card{background:var(--surface2);border:1px solid var(--tool-border);border-left:3px solid var(--tool);border-radius:8px;overflow:hidden;animation:fadeUp .3s ease}
+.tool-card-header{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border)}
+.tool-icon{font-size:14px;flex-shrink:0}
+.tool-name{font-weight:600;font-size:11px;color:var(--tool)}
+.tool-fn{font-family:var(--mono);font-size:9px;color:var(--text3);background:var(--surface);border:1px solid var(--border);border-radius:3px;padding:1px 5px}
+.tool-status-tag{margin-left:auto;font-family:var(--mono);font-size:9px;font-weight:500;padding:2px 6px;border-radius:3px}
+.tag-running{background:rgba(79,142,247,.1);color:var(--accent);border:1px solid rgba(79,142,247,.2)}
+.tag-done{background:rgba(13,148,136,.1);color:var(--tool);border:1px solid var(--tool-border)}
+.tag-write{background:rgba(217,119,6,.1);color:var(--escalated);border:1px solid rgba(217,119,6,.2)}
+.tag-error{background:rgba(247,79,79,.1);color:var(--red);border:1px solid rgba(247,79,79,.2)}
+.tool-card-body{font-family:var(--mono);font-size:10px}
+.tool-row{display:flex;border-bottom:1px solid var(--border)}
+.tool-row:last-child{border-bottom:none}
+.tool-row-key{color:var(--text3);padding:4px 9px;border-right:1px solid var(--border);background:var(--surface);flex-shrink:0;width:48px;font-size:9px}
+.tool-row-val{color:var(--text2);padding:4px 9px;word-break:break-word;line-height:1.5;flex:1;font-size:9px}
+.tool-row-val.ok{color:#5eead4}
+.tool-row-val.err{color:var(--red)}
+
+/* Thinking indicator */
+.thinking-bar{display:flex;align-items:center;gap:8px;padding:8px 11px;background:var(--thinking-bg);border:1px solid var(--thinking-border);border-radius:7px;color:var(--thinking);font-size:11px;font-family:var(--mono)}
+.dots{display:flex;gap:4px}
+.dot{width:4px;height:4px;border-radius:50%;background:var(--thinking);animation:bounce 1.2s ease-in-out infinite}
+.dot:nth-child(2){animation-delay:.2s}
+.dot:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Empty state */
+.empty-center{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:var(--text3);text-align:center;padding:40px}
+.empty-icon{font-size:36px;opacity:.2}
+
+/* ── RIGHT PANEL ── */
+.right-panel{background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.right-header{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.right-title{font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.right-body{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+
+/* Audit entry cards */
+.audit-entry{border:1px solid var(--border2);border-radius:7px;overflow:hidden;animation:fadeUp .3s ease}
+.audit-entry-header{display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.audit-step{font-family:var(--mono);font-size:9px;color:var(--text3)}
+.audit-timestamp{font-family:var(--mono);font-size:9px;color:var(--text3);margin-left:auto}
+.audit-entry-body{padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+.audit-thinking-preview{font-family:var(--mono);font-size:9px;color:rgba(200,170,255,.6);line-height:1.5;padding:5px 7px;background:var(--thinking-bg);border:1px solid var(--thinking-border);border-radius:4px;max-height:60px;overflow:hidden;cursor:default}
+.audit-tools-list{display:flex;flex-direction:column;gap:3px}
+.audit-tool-item{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:9px;color:var(--text2);padding:3px 6px;background:var(--tool-bg);border:1px solid var(--tool-border);border-radius:4px}
+.audit-tool-dot{width:5px;height:5px;border-radius:50%;background:var(--tool);flex-shrink:0}
+
+/* Session info */
+.session-info{padding:7px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;font-family:var(--mono);font-size:10px;color:var(--text2);display:flex;flex-direction:column;gap:4px}
+.session-row{display:flex;align-items:center;gap:5px}
+.session-key{color:var(--text3);flex-shrink:0;width:60px}
+.session-val{color:var(--text2);word-break:break-all}
+
+/* Decision banner */
+.decision-banner{padding:9px 12px;border-radius:7px;border:1px solid;display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.decision-banner.approved{border-color:rgba(22,163,74,.35);background:rgba(22,163,74,.08);color:var(--approved)}
+.decision-banner.escalated{border-color:rgba(217,119,6,.35);background:rgba(217,119,6,.08);color:var(--escalated)}
+.decision-banner.integration_required{border-color:rgba(37,99,235,.35);background:rgba(37,99,235,.08);color:var(--integration)}
+
+/* Export button */
+.export-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s;width:100%;margin-top:auto}
+.export-btn:hover:not(:disabled){border-color:var(--thinking);color:var(--thinking)}
+.export-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* Audit log link */
+.audit-log-link{font-family:var(--mono);font-size:10px;color:var(--text3);text-decoration:none;display:flex;align-items:center;gap:4px;transition:color .15s}
+.audit-log-link:hover{color:var(--thinking)}
+
+/* Answer overlay */
+.answer-overlay{position:fixed;inset:0;background:rgba(10,12,16,.85);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.answer-modal{background:var(--surface);border:1px solid var(--border2);border-radius:12px;max-width:680px;width:90vw;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.answer-modal-header{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--border)}
+.answer-modal-close{margin-left:auto;padding:4px 10px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text3);cursor:pointer;font-size:12px;transition:all .15s}
+.answer-modal-close:hover{color:var(--text);border-color:var(--text3)}
+.answer-modal-body{flex:1;overflow-y:auto;padding:16px 20px}
+.answer-text{font-size:13px;line-height:1.8;color:var(--text2);white-space:pre-wrap}
+.answer-text strong{color:var(--text);font-weight:600}
+
+/* Utilities */
+.spinner{width:12px;height:12px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const S = {
+  apiUrl: localStorage.getItem('auditApiUrl') || 'http://localhost:8008',
+  scenarios: [],
+  selected: null,
+  customMode: false,
+  customText: '',
+  running: false,
+  thinking: false,
+  // Timeline events (centro)
+  iterations: {},       // step → { thinking, reasoning, tools[] }
+  currentIter: 0,
+  // Audit trail (destra)
+  auditEntries: [],     // audit_entry events
+  sessionId: null,
+  decision: null,
+  elapsed: null,
+  // Risposta finale
+  answer: null,
+  showAnswer: false,
+  es: null,
+};
+
+function activeQuery() {
+  if (S.customMode) return S.customText.trim();
+  return S.selected ? S.selected.query : '';
+}
+
+function resetRun() {
+  S.thinking = false;
+  S.iterations = {};
+  S.currentIter = 0;
+  S.auditEntries = [];
+  S.sessionId = null;
+  S.decision = null;
+  S.elapsed = null;
+  S.answer = null;
+  S.showAnswer = false;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s == null ? '—' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+const TOOL_LABELS = {
+  get_expense_report: 'Nota Spese',
+  get_employee_profile: 'Profilo Dipendente',
+  get_company_policy: 'Policy Aziendale',
+  check_department_budget: 'Budget Dipartimento',
+  approve_expense: 'Approva Spesa',
+  escalate_to_manager: 'Escalation Manager',
+};
+const TOOL_WRITE = new Set(['approve_expense', 'escalate_to_manager']);
+
+function fmtArgs(args) {
+  if (!args || Object.keys(args).length === 0) return '—';
+  return Object.entries(args).map(([k,v]) => `${k}: ${JSON.stringify(v)}`).join(' · ');
+}
+
+function fmtResult(raw) {
+  if (!raw) return '—';
+  try {
+    const d = JSON.parse(raw.replace(/'/g,'"').replace(/True/g,'true').replace(/False/g,'false').replace(/None/g,'null'));
+    if (d.error) return `✗ ${d.error}`;
+    if (d.approval_id) return `✓ ${d.approval_id} — approvata`;
+    if (d.escalation_id) return `⚡ ${d.escalation_id} → ${d.escalated_to}`;
+    if (d.id && d.amount) return `${d.id} · €${d.amount} · ${d.category}${d.receipt_attached===false ? ' · ⚠ no ricevuta' : ''}`;
+    if (d.approval_limit) return `${d.name} [${d.level}] · limite €${d.approval_limit}`;
+    if (d.max_amount) return `max €${d.max_amount} · escalation >€${d.escalate_above}`;
+    if (d.available !== undefined) return `disponibile €${d.available} / €${d.annual_budget} (${d.utilization_pct}%)${d.is_exhausted?' · ⚠ ESAURITO':''}`;
+    return raw.substring(0, 150) + (raw.length > 150 ? '…' : '');
+  } catch {
+    return raw.substring(0, 150) + (raw.length > 150 ? '…' : '');
+  }
+}
+
+function isResultError(raw) {
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw.replace(/'/g,'"').replace(/True/g,'true').replace(/False/g,'false').replace(/None/g,'null'));
+    return !!d.error;
+  } catch { return false; }
+}
+
+function decisionLabel(d) {
+  if (d === 'approved') return '✓ APPROVATA';
+  if (d === 'escalated') return '⚡ ESCALATA';
+  if (d === 'integration_required') return '📎 INTEG. RICHIESTA';
+  return '— IN CORSO';
+}
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  try { return new Date(iso).toLocaleTimeString('it-IT', {hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+  catch { return iso.substring(11,19); }
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  document.getElementById('root').innerHTML = buildApp();
+  bind();
+}
+
+function buildApp() {
+  return `<div class="app">${buildHeader()}<main>${buildLeft()}${buildCenter()}${buildRight()}</main></div>
+  ${S.showAnswer && S.answer ? buildAnswerOverlay() : ''}`;
+}
+
+function buildHeader() {
+  return `<header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      <span class="logo-icon">🔍</span>
+      Audit Agent
+    </div>
+    <div class="header-right">
+      <span class="header-tag">EXTENDED THINKING + AUDIT TRAIL</span>
+      <span class="header-badge">Osservabilità &amp; Tracciabilità · FastAPI + LangChain + Claude</span>
+    </div>
+  </header>`;
+}
+
+// ── LEFT PANEL ────────────────────────────────────────────────────────────────
+function buildLeft() {
+  const scCards = S.scenarios.map(sc => {
+    const sel = (!S.customMode && S.selected?.id === sc.id) ? ' selected' : '';
+    const badgeCls = `badge-${sc.badge_color || 'amber'}`;
+    return `<div class="scenario-card${sel}" data-id="${sc.id}">
+      <div class="sc-top">
+        <span class="sc-id">${esc(sc.id)}</span>
+        <span class="sc-badge ${badgeCls}">${esc(sc.badge)}</span>
+      </div>
+      <div class="sc-title">${esc(sc.title)}</div>
+      <div class="sc-desc">${esc(sc.description)}</div>
+      <div class="sc-hint">${esc(sc.hint)}</div>
+    </div>`;
+  }).join('');
+
+  const scenList = S.scenarios.length === 0
+    ? `<div style="color:var(--text3);font-size:11px">Caricamento... <span style="color:var(--thinking);cursor:pointer" id="reloadBtn">↻ Riprova</span></div>`
+    : `<div class="scenario-list">${scCards}</div>`;
+
+  const customCls = S.customMode ? ' active' : '';
+  const customArea = `<div style="padding:10px 12px;border-bottom:1px solid var(--border)">
+    <div class="custom-toggle${customCls}" id="customToggle">${S.customMode?'▼':'▶'} Query personalizzata</div>
+    ${S.customMode ? `<textarea class="custom-textarea" id="customInput" placeholder="Scrivi la query da inviare all'agente...">${esc(S.customText)}</textarea>` : ''}
+  </div>`;
+
+  const canRun = !!activeQuery() && !S.running;
+  const btnTxt = S.running
+    ? `<div class="spinner"></div> Audit in corso...`
+    : `▶ Avvia Audit`;
+
+  const legend = `<div class="panel-section">
+    <div class="panel-label">Legenda</div>
+    <div class="legend-list">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--thinking)"></div>Extended Thinking</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Ragionamento</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--tool)"></div>Tool Call</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--approved)"></div>Approvazione</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--escalated)"></div>Escalation</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--integration)"></div>Integrazione richiesta</div>
+    </div>
+  </div>`;
+
+  return `<aside class="left-panel">
+    <div class="panel-section">
+      <div class="panel-label">Agent Service URL</div>
+      <input class="api-input" id="apiUrl" type="text" value="${esc(S.apiUrl)}"/>
+    </div>
+    <div class="panel-section" style="flex:1;overflow-y:auto">
+      <div class="panel-label">Scenari di test</div>
+      ${scenList}
+    </div>
+    ${customArea}
+    ${legend}
+    <div class="run-section">
+      <button class="run-btn ${S.running?'running':''}" id="runBtn" ${!canRun?'disabled':''}>${btnTxt}</button>
+    </div>
+  </aside>`;
+}
+
+// ── CENTER PANEL ──────────────────────────────────────────────────────────────
+function buildCenter() {
+  const q = activeQuery();
+  const queryBar = `<div class="query-bar">
+    <div class="query-label">Query attiva</div>
+    <div class="query-text ${q?'':'empty'}">${q ? esc(q) : '— seleziona uno scenario o scrivi una query —'}</div>
+  </div>`;
+
+  const stepsCount = Object.keys(S.iterations).length;
+  const timelineHdr = `<div class="timeline-header">
+    <div class="timeline-title">🧠 Processo di Pensiero${stepsCount > 0 ? ` <span style="font-family:var(--mono);font-size:9px;color:var(--text3);border:1px solid var(--border2);padding:1px 6px;border-radius:3px">${stepsCount} iterazion${stepsCount>1?'i':'e'}</span>` : ''}</div>
+    ${S.sessionId ? `<span class="timeline-subtitle">session: ${S.sessionId}</span>` : ''}
+  </div>`;
+
+  let timelineBody = '';
+  const iters = Object.keys(S.iterations).map(Number).sort((a,b)=>a-b);
+
+  if (iters.length === 0 && !S.running) {
+    timelineBody = `<div class="empty-center">
+      <div class="empty-icon">🧠</div>
+      <p style="font-size:14px">Processo di pensiero</p>
+      <p>Il ragionamento esteso di Claude apparirà qui</p>
+      <p style="font-family:var(--mono);font-size:10px;margin-top:6px;color:var(--thinking)">Extended Thinking attivo — budget 8000 token</p>
+    </div>`;
+  } else {
+    const iterCards = iters.map(iter => {
+      const it = S.iterations[iter];
+      const thinkingCard = it.thinking ? buildThinkingBlock(it.thinking, iter) : '';
+      const reasoningCard = it.reasoning ? `<div class="reasoning-block">
+        <div class="reasoning-header">💬 Ragionamento · Iter ${iter}</div>
+        <div class="reasoning-text">${esc(it.reasoning)}</div>
+      </div>` : '';
+      const toolCards = (it.tools || []).map(t => buildToolCard(t)).join('');
+      return `<div class="iter-group">
+        <div class="iter-label"><span>Step ${iter}</span><div class="iter-line"></div></div>
+        ${thinkingCard}${reasoningCard}${toolCards}
+      </div>`;
+    }).join('');
+
+    const thinkingBar = S.thinking ? `<div class="thinking-bar">
+      <div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+      Claude sta elaborando con Extended Thinking...
+    </div>` : '';
+
+    timelineBody = iterCards + thinkingBar;
+
+    // Bottone risposta
+    if (S.answer && !S.running) {
+      const decClass = S.decision || 'unknown';
+      timelineBody += `<div class="decision-banner ${decClass}">${decisionLabel(S.decision)}
+        <button style="margin-left:auto;padding:4px 10px;border-radius:5px;border:1px solid;background:transparent;color:inherit;cursor:pointer;font-size:11px;font-family:var(--mono)" id="showAnswerBtn">Vedi risposta completa</button>
+      </div>`;
+    }
+  }
+
+  return `<div class="center-panel">
+    ${queryBar}
+    ${timelineHdr}
+    <div class="timeline-body" id="timelineBody">${timelineBody}</div>
+  </div>`;
+}
+
+function buildThinkingBlock(thinking, iter) {
+  const collapsed = S._thinkingCollapsed?.[iter] ? ' collapsed' : '';
+  const isCollapsed = !!collapsed;
+  const preview = thinking.substring(0, 80) + (thinking.length > 80 ? '...' : '');
+  const charCount = thinking.length;
+  return `<div class="thinking-block${collapsed}" data-iter="${iter}">
+    <div class="thinking-header" data-thinking-toggle="${iter}">
+      <span class="thinking-icon">🧠</span>
+      <span class="thinking-label">Extended Thinking · Step ${iter}</span>
+      <span class="thinking-badge">${charCount.toLocaleString('it-IT')} chars</span>
+      <span class="thinking-chevron ${isCollapsed?'':'open'}">▼</span>
+    </div>
+    <div class="thinking-body">${esc(thinking)}</div>
+  </div>`;
+}
+
+function buildToolCard(t) {
+  const isErr = t.status === 'running' ? false : isResultError(t.result);
+  const isRunning = t.status === 'running';
+  const isWrite = TOOL_WRITE.has(t.name);
+  const tagCls = isRunning ? 'tag-running' : isErr ? 'tag-error' : isWrite ? 'tag-write' : 'tag-done';
+  const tagTxt = isRunning ? '⟳ esecuzione' : isErr ? '✗ errore' : isWrite ? '✎ eseguito' : '✓ ok';
+  const resultStr = t.result ? fmtResult(t.result) : '';
+  const valCls = isErr ? 'err' : 'ok';
+  return `<div class="tool-card">
+    <div class="tool-card-header">
+      <span class="tool-icon">⚙</span>
+      <span class="tool-name">${TOOL_LABELS[t.name] || t.name}</span>
+      <span class="tool-fn">${t.name}</span>
+      <span class="tool-status-tag ${tagCls}">${tagTxt}</span>
+    </div>
+    <div class="tool-card-body">
+      <div class="tool-row">
+        <div class="tool-row-key">input</div>
+        <div class="tool-row-val">${esc(fmtArgs(t.args))}</div>
+      </div>
+      ${!isRunning && resultStr ? `<div class="tool-row">
+        <div class="tool-row-key">output</div>
+        <div class="tool-row-val ${valCls}">${esc(resultStr)}</div>
+      </div>` : ''}
+    </div>
+  </div>`;
+}
+
+// ── RIGHT PANEL ───────────────────────────────────────────────────────────────
+function buildRight() {
+  const hasSession = !!S.sessionId;
+  const entriesCount = S.auditEntries.length;
+
+  const sessionInfo = hasSession ? `<div class="session-info">
+    <div class="session-row"><span class="session-key">session</span><span class="session-val" style="color:var(--thinking)">${esc(S.sessionId)}</span></div>
+    ${S.elapsed ? `<div class="session-row"><span class="session-key">elapsed</span><span class="session-val">${(S.elapsed/1000).toFixed(1)}s</span></div>` : ''}
+    ${S.decision ? `<div class="session-row"><span class="session-key">decision</span><span class="session-val" style="color:${S.decision==='approved'?'var(--approved)':S.decision==='escalated'?'var(--escalated)':'var(--integration)'}">${S.decision}</span></div>` : ''}
+  </div>` : '';
+
+  const entries = S.auditEntries.map(e => {
+    const thinkPreview = e.entry?.extended_thinking
+      ? `<div class="audit-thinking-preview" title="Extended Thinking">${esc(e.entry.extended_thinking.substring(0,150))}...</div>`
+      : '';
+    const tools = (e.entry?.tools || []).map(t =>
+      `<div class="audit-tool-item"><div class="audit-tool-dot"></div>${esc(t.name)}</div>`
+    ).join('');
+    return `<div class="audit-entry">
+      <div class="audit-entry-header">
+        <span class="audit-step">Step ${e.step}</span>
+        <span class="audit-timestamp">${fmtTime(e.entry?.timestamp)}</span>
+      </div>
+      <div class="audit-entry-body">
+        ${thinkPreview}
+        ${tools ? `<div class="audit-tools-list">${tools}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const empty = !hasSession && entriesCount === 0 ? `<div style="color:var(--text3);font-size:11px;text-align:center;padding:24px 0">Il trail di audit apparirà qui durante l'esecuzione</div>` : '';
+
+  const auditLogLink = hasSession ? `<a class="audit-log-link" href="${S.apiUrl}/audit/log/${S.sessionId}" target="_blank">📋 Apri sessione raw</a>` : '';
+
+  const exportBtn = `<div style="padding:10px 14px;border-top:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;gap:6px">
+    ${auditLogLink}
+    <button class="export-btn" id="exportBtn" ${!hasSession?'disabled':''}>⬇ Esporta JSON</button>
+  </div>`;
+
+  return `<div class="right-panel">
+    <div class="right-header">
+      <div class="right-title">📋 Audit Trail${entriesCount > 0 ? ` <span style="font-family:var(--mono);font-size:9px;border:1px solid var(--border2);padding:1px 6px;border-radius:3px;color:var(--text3)">${entriesCount}</span>` : ''}</div>
+      <a class="audit-log-link" href="${S.apiUrl}/audit/log" target="_blank">All sessions ↗</a>
+    </div>
+    <div class="right-body">
+      ${sessionInfo}
+      ${entries}
+      ${empty}
+    </div>
+    ${exportBtn}
+  </div>`;
+}
+
+function buildAnswerOverlay() {
+  const decClass = S.decision || 'unknown';
+  const formatted = esc(S.answer || '')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  return `<div class="answer-overlay" id="answerOverlay">
+    <div class="answer-modal">
+      <div class="answer-modal-header">
+        <div class="decision-banner ${decClass}" style="flex:1;padding:6px 10px;border-radius:5px">${decisionLabel(S.decision)}</div>
+        <button class="answer-modal-close" id="closeAnswer">✕ Chiudi</button>
+      </div>
+      <div class="answer-modal-body">
+        <div class="answer-text">${formatted}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Event binding ─────────────────────────────────────────────────────────────
+function bind() {
+  const apiInput = document.getElementById('apiUrl');
+  if (apiInput) apiInput.addEventListener('change', () => {
+    S.apiUrl = apiInput.value.trim();
+    localStorage.setItem('auditApiUrl', S.apiUrl);
+  });
+
+  const reloadBtn = document.getElementById('reloadBtn');
+  if (reloadBtn) reloadBtn.addEventListener('click', loadScenarios);
+
+  document.querySelectorAll('.scenario-card').forEach(el =>
+    el.addEventListener('click', () => {
+      S.selected = S.scenarios.find(s => s.id === el.dataset.id) || null;
+      S.customMode = false;
+      if (!S.running) resetRun();
+      render();
+    })
+  );
+
+  const customToggle = document.getElementById('customToggle');
+  if (customToggle) customToggle.addEventListener('click', () => {
+    S.customMode = !S.customMode;
+    if (S.customMode) S.selected = null;
+    if (!S.running) resetRun();
+    render();
+    if (S.customMode) { const ci = document.getElementById('customInput'); if (ci) ci.focus(); }
+  });
+
+  const customInput = document.getElementById('customInput');
+  if (customInput) customInput.addEventListener('input', () => { S.customText = customInput.value; });
+
+  const runBtn = document.getElementById('runBtn');
+  if (runBtn) runBtn.addEventListener('click', runAgent);
+
+  const showAnswerBtn = document.getElementById('showAnswerBtn');
+  if (showAnswerBtn) showAnswerBtn.addEventListener('click', () => { S.showAnswer = true; render(); });
+
+  const closeAnswer = document.getElementById('closeAnswer');
+  if (closeAnswer) closeAnswer.addEventListener('click', () => { S.showAnswer = false; render(); });
+
+  const answerOverlay = document.getElementById('answerOverlay');
+  if (answerOverlay) answerOverlay.addEventListener('click', (e) => { if (e.target === answerOverlay) { S.showAnswer = false; render(); } });
+
+  // Toggle thinking blocks collapsible
+  document.querySelectorAll('[data-thinking-toggle]').forEach(el =>
+    el.addEventListener('click', () => {
+      const iter = parseInt(el.dataset.thinkingToggle);
+      if (!S._thinkingCollapsed) S._thinkingCollapsed = {};
+      S._thinkingCollapsed[iter] = !S._thinkingCollapsed[iter];
+      render();
+    })
+  );
+
+  const exportBtn = document.getElementById('exportBtn');
+  if (exportBtn && !exportBtn.disabled) exportBtn.addEventListener('click', exportAudit);
+}
+
+// ── SSE execution ─────────────────────────────────────────────────────────────
+function getOrCreateIter(iter) {
+  if (!S.iterations[iter]) {
+    S.iterations[iter] = { thinking: '', reasoning: '', tools: [] };
+  }
+  return S.iterations[iter];
+}
+
+function runAgent() {
+  const q = activeQuery();
+  if (!q || S.running) return;
+  if (S.es) { S.es.close(); S.es = null; }
+
+  S.running = true;
+  resetRun();
+  render();
+
+  const url = `${S.apiUrl}/query/stream?q=${encodeURIComponent(q)}`;
+  const es = new EventSource(url);
+  S.es = es;
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start') {
+      S.sessionId = ev.session_id || null;
+      S.thinking = true;
+      render();
+    }
+    else if (ev.type === 'thinking') {
+      S.thinking = true;
+      render();
+    }
+    else if (ev.type === 'extended_thinking') {
+      S.thinking = false;
+      const it = getOrCreateIter(ev.iteration || S.currentIter || 1);
+      it.thinking = ev.content || '';
+      S.currentIter = ev.iteration || 1;
+      render();
+      // Auto-scroll timeline
+      const tb = document.getElementById('timelineBody');
+      if (tb) tb.scrollTop = tb.scrollHeight;
+    }
+    else if (ev.type === 'reasoning') {
+      S.thinking = false;
+      const it = getOrCreateIter(ev.iteration || S.currentIter || 1);
+      it.reasoning = ev.text || '';
+      render();
+    }
+    else if (ev.type === 'tool_start') {
+      S.thinking = false;
+      const iter = ev.iteration || S.currentIter || 1;
+      const it = getOrCreateIter(iter);
+      it.tools.push({ name: ev.tool, args: ev.args || {}, status: 'running', result: null });
+      render();
+      const tb = document.getElementById('timelineBody');
+      if (tb) tb.scrollTop = tb.scrollHeight;
+    }
+    else if (ev.type === 'tool_done') {
+      const iter = ev.iteration || S.currentIter || 1;
+      const it = getOrCreateIter(iter);
+      // Aggiorna l'ultimo tool con status running che ha lo stesso nome
+      const idx = [...it.tools].map(t=>t.name).lastIndexOf(ev.tool);
+      if (idx !== -1 && it.tools[idx].status === 'running') {
+        it.tools[idx] = { name: ev.tool, args: ev.args || it.tools[idx].args, status: 'done', result: ev.result };
+      }
+      render();
+    }
+    else if (ev.type === 'audit_entry') {
+      S.auditEntries.push(ev);
+      render();
+    }
+    else if (ev.type === 'complete') {
+      S.running = false;
+      S.thinking = false;
+      S.answer = ev.answer || '';
+      S.elapsed = ev.elapsed_ms;
+      S.decision = ev.decision || null;
+      if (ev.session_id) S.sessionId = ev.session_id;
+      es.close(); S.es = null;
+      render();
+    }
+    else if (ev.type === 'error') {
+      S.running = false;
+      S.thinking = false;
+      const it = getOrCreateIter(S.currentIter || 1);
+      it.reasoning = (it.reasoning || '') + `\n❌ Errore: ${ev.message}`;
+      es.close(); S.es = null;
+      render();
+    }
+  };
+
+  es.onerror = () => {
+    if (S.running) {
+      S.running = false; S.thinking = false;
+      const it = getOrCreateIter(S.currentIter || 1);
+      it.reasoning = (it.reasoning || '') + '\n❌ Connessione SSE interrotta';
+      es.close(); S.es = null;
+      render();
+    }
+  };
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+async function exportAudit() {
+  if (!S.sessionId) return;
+  try {
+    const r = await fetch(`${S.apiUrl}/audit/log/${S.sessionId}`);
+    const data = await r.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `audit-${S.sessionId}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch (err) {
+    console.error('Export failed:', err);
+  }
+}
+
+// ── Load scenarios ─────────────────────────────────────────────────────────────
+async function loadScenarios() {
+  try {
+    const r = await fetch(`${S.apiUrl}/scenarios`);
+    const d = await r.json();
+    S.scenarios = d.scenarios || [];
+    render();
+  } catch (e) {
+    console.error('Impossibile caricare scenari:', e);
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+resetRun();
+render();
+loadScenarios();
+</script>
+</body>
+</html>

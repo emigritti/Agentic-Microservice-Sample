@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Customer Profile Agent · POC</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+:root {
+  --bg:#0a0c10; --surface:#111318; --surface2:#1a1d24; --surface3:#20242e;
+  --border:#252830; --border2:#30343e;
+  --text:#e8eaf0; --text2:#8890a4; --text3:#555c6e;
+  --accent:#4f8ef7; --accent2:#7c6af7; --green:#2dce89; --yellow:#f5a623; --red:#f74f4f;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+.app{display:grid;grid-template-rows:56px 1fr;min-height:100vh}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:logoPulse 2.5s ease-in-out infinite}
+@keyframes logoPulse{0%,100%{box-shadow:0 0 6px var(--accent)}50%{box-shadow:0 0 14px var(--accent),0 0 28px var(--accent2)}}
+.header-badge{font-family:var(--mono);font-size:11px;color:var(--text3);border:1px solid var(--border2);border-radius:4px;padding:2px 8px}
+
+/* Layout */
+main{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 56px);overflow:hidden}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar-section{padding:16px 20px;border-bottom:1px solid var(--border)}
+.sidebar-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.api-url-input{width:100%;background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:6px;outline:none}
+.api-url-input:focus{border-color:var(--accent)}
+.customer-list{display:flex;flex-direction:column;gap:6px}
+.customer-card{padding:12px;border-radius:8px;border:1px solid var(--border2);cursor:pointer;transition:all .15s}
+.customer-card:hover{border-color:var(--accent);background:rgba(79,142,247,.05)}
+.customer-card.selected{border-color:var(--accent);background:rgba(79,142,247,.08)}
+.card-name{font-weight:500;margin-bottom:4px}
+.card-meta{display:flex;align-items:center;gap:8px}
+.card-id{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.seg-badge{font-family:var(--mono);font-size:10px;font-weight:500;padding:2px 6px;border-radius:3px;letter-spacing:.05em}
+.seg-PREMIUM{background:rgba(79,142,247,.15);color:var(--accent)}
+.seg-VIP{background:rgba(124,106,247,.15);color:var(--accent2)}
+.seg-STANDARD{background:rgba(136,144,164,.15);color:var(--text2)}
+.run-btn{width:100%;padding:12px;border-radius:8px;border:none;cursor:pointer;font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.02em;background:var(--accent);color:#fff;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.run-btn:hover:not(:disabled){background:#6ba0f9;transform:translateY(-1px)}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.run-btn.running{background:var(--surface2);color:var(--text2);border:1px solid var(--border2)}
+
+/* Content */
+.content-area{display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;flex-shrink:0}
+.tab{padding:16px 20px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-1px;display:flex;align-items:center;gap:6px}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-count{font-family:var(--mono);font-size:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:1px 6px;color:var(--text3)}
+.tab-count.hi{background:rgba(79,142,247,.1);border-color:rgba(79,142,247,.3);color:var(--accent)}
+.tab-body{flex:1;overflow-y:auto;padding:24px}
+
+/* Empty state */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text3);text-align:center}
+.empty-icon{font-size:48px;opacity:.3}
+.empty-hint{font-family:var(--mono);font-size:12px}
+
+/* Steps */
+.step-list{display:flex;flex-direction:column}
+.step-card{display:flex;gap:14px;padding-bottom:16px;animation:fadeUp .3s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.step-indicator{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:32px}
+.step-dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;border:1.5px solid;font-family:var(--mono);font-weight:600}
+.step-dot.done{background:rgba(45,206,137,.1);border-color:var(--green);color:var(--green)}
+.step-dot.running{background:rgba(79,142,247,.1);border-color:var(--accent);color:var(--accent);animation:dotPulse 1.2s ease-in-out infinite}
+.step-dot.error{background:rgba(247,79,79,.1);border-color:var(--red);color:var(--red)}
+@keyframes dotPulse{0%,100%{opacity:1}50%{opacity:.3}}
+.step-line{flex:1;width:1px;background:var(--border2);margin:4px 0;min-height:10px}
+.step-body{flex:1;min-width:0;padding-top:4px}
+.step-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.step-icon{font-size:15px;flex-shrink:0}
+.step-label{font-weight:600;font-size:14px}
+.step-tool-tag{font-family:var(--mono);font-size:10px;color:var(--text3);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:1px 6px}
+.step-parallel-tag{font-family:var(--mono);font-size:10px;color:var(--accent2);background:rgba(124,106,247,.1);border:1px solid rgba(124,106,247,.25);border-radius:4px;padding:1px 6px}
+.step-duration{font-family:var(--mono);font-size:10px;color:var(--text3)}
+.step-status{font-size:12px;margin-left:auto;font-family:var(--mono)}
+.step-status.done{color:var(--green)}
+.step-status.running{color:var(--accent)}
+.step-status.error{color:var(--red)}
+.step-box{background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-top:2px}
+.step-row{display:flex;gap:0;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px}
+.step-row:last-child{border-bottom:none}
+.step-row-key{color:var(--text3);padding:7px 10px;border-right:1px solid var(--border);background:var(--surface);flex-shrink:0;width:54px}
+.step-row-val{color:var(--text2);padding:7px 10px;word-break:break-word;line-height:1.5}
+.step-row-val.ok{color:var(--green)}
+.step-row-val.err{color:var(--red)}
+
+/* Thinking indicator */
+.thinking-card{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(124,106,247,.05);border:1px solid rgba(124,106,247,.15);border-radius:8px;margin-top:2px;color:var(--accent2);font-size:12px;font-family:var(--mono)}
+.thinking-dots{display:flex;gap:4px}
+.thinking-dot{width:5px;height:5px;border-radius:50%;background:var(--accent2);animation:dotBounce 1.2s ease-in-out infinite}
+.thinking-dot:nth-child(2){animation-delay:.2s}
+.thinking-dot:nth-child(3){animation-delay:.4s}
+@keyframes dotBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+/* Profile */
+.profile-wrap{max-width:860px}
+.exec-bar{display:flex;gap:20px;flex-wrap:wrap;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:20px}
+.exec-stat{display:flex;flex-direction:column;gap:2px}
+.exec-stat-label{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--text3)}
+.exec-stat-value{font-size:15px;font-weight:600;color:var(--accent)}
+.profile-header{display:flex;align-items:flex-start;gap:16px;padding:20px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;margin-bottom:20px}
+.p-avatar{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0}
+.p-name{font-size:20px;font-weight:600;margin-bottom:4px}
+.p-sub{font-family:var(--mono);font-size:12px;color:var(--text3);margin-bottom:8px}
+.p-contacts{display:flex;gap:16px;font-size:13px;color:var(--text2);flex-wrap:wrap}
+.p-contact{display:flex;align-items:center;gap:5px}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.stat-box-icon{font-size:18px;margin-bottom:6px}
+.stat-box-value{font-size:22px;font-weight:700;margin-bottom:2px}
+.stat-box-label{font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.tier-bronze .stat-box-value{color:#cd7f32}
+.tier-silver .stat-box-value{color:#9e9e9e}
+.tier-gold .stat-box-value{color:var(--yellow)}
+.tier-platinum .stat-box-value{color:var(--accent)}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.p-section{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px}
+.section-title{font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.info-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.info-row:last-child{border-bottom:none}
+.info-key{color:var(--text3)}
+.info-val{color:var(--text);font-weight:500;text-align:right;max-width:60%}
+.loyalty-track{background:var(--border2);border-radius:4px;height:5px;overflow:hidden;margin:10px 0 4px}
+.loyalty-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .6s ease}
+.loyalty-labels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--text3)}
+.insights-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px}
+.insights-metrics{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px}
+.ins-metric{display:flex;flex-direction:column;gap:2px}
+.ins-label{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--text3)}
+.ins-value{font-size:16px;font-weight:600}
+.churn-low{color:var(--green)}
+.churn-medium{color:var(--yellow)}
+.churn-high{color:var(--red)}
+.eng-bar-track{background:var(--border2);border-radius:3px;height:4px;width:80px;margin-top:4px}
+.eng-bar-fill{height:100%;border-radius:3px;background:var(--green)}
+.ins-summary{font-size:13px;color:var(--text2);line-height:1.7;padding:10px 12px;background:var(--surface3);border-radius:6px;border-left:3px solid var(--accent)}
+.rec-list{display:flex;flex-direction:column;gap:8px}
+.rec-item{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--surface3);border:1px solid var(--border);border-radius:8px}
+.rec-rank{font-family:var(--mono);font-size:11px;color:var(--text3);width:20px;flex-shrink:0}
+.rec-name{font-size:13px;font-weight:500;flex:1}
+.rec-price{font-family:var(--mono);font-size:13px;color:var(--accent);width:60px;text-align:right;flex-shrink:0}
+.rec-score-wrap{display:flex;align-items:center;gap:8px;width:100px;flex-shrink:0}
+.rec-track{flex:1;background:var(--border2);border-radius:3px;height:4px;overflow:hidden}
+.rec-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--accent))}
+.rec-pct{font-family:var(--mono);font-size:10px;color:var(--text3);width:28px;text-align:right}
+
+/* Utilities */
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// ── Tool metadata ─────────────────────────────────────────────────────────────
+const TOOLS = {
+  get_customer_info:            { icon: '👤', label: 'Anagrafica Cliente' },
+  fetch_customer_data_parallel: { icon: '⚡', label: 'Fetch Parallelo' },
+  get_order_history:            { icon: '🛍️', label: 'Storico Ordini' },
+  get_loyalty_status:           { icon: '⭐', label: 'Programma Fedeltà' },
+  get_support_history:          { icon: '🎧', label: 'Storico Supporto' },
+  get_product_recommendations:  { icon: '🎯', label: 'Raccomandazioni' },
+};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const S = {
+  apiUrl: localStorage.getItem('apiUrl') || 'http://localhost:8000',
+  customers: [],
+  selected: null,
+  tab: 'steps',
+  running: false,
+  thinking: false,
+  steps: [],
+  profile: null,
+  stats: null,
+  es: null,
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s == null ? '—' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function v(x, fb='—') { return (x != null && x !== '') ? x : fb; }
+function eur(x) { return x != null ? '€' + parseFloat(x).toFixed(2) : '—'; }
+
+function fmtArgs(tool, args) {
+  if (!args) return '—';
+  if (args.customer_id) return 'Cliente: ' + args.customer_id;
+  return Object.entries(args).map(([k,val]) => k+': '+val).join(' · ') || '—';
+}
+
+function fmtResult(tool, raw) {
+  if (!raw) return '—';
+  try {
+    const d = JSON.parse(raw);
+    switch(tool) {
+      case 'get_customer_info':
+        return `${v(d.name)} · ${v(d.segment,'').toUpperCase()} · dal ${v(d.since,'').substring(0,4)}`;
+      case 'fetch_customer_data_parallel': {
+        const o=d.orders||{}, l=d.loyalty||{}, s=d.support||{};
+        return `${v(o.total,'?')} ordini · ${v(l.tier,'?')} (${v(l.points,'?')}pt) · ${v(s.total_tickets,'?')} ticket`;
+      }
+      case 'get_order_history': {
+        const spent=(d.orders||[]).reduce((a,o)=>a+(o.total||0),0);
+        return `${v(d.total,'?')} ordini · totale €${spent.toFixed(0)}`;
+      }
+      case 'get_loyalty_status':
+        return `${v(d.tier)} · ${v(d.points)} pt · prossimo: ${v(d.next_tier)} (-${v(d.points_needed)} pt)`;
+      case 'get_support_history':
+        return `${v(d.total_tickets)} ticket · rating: ${v(d.avg_rating)}/5 · ${v(d.open_tickets)} aperti`;
+      case 'get_product_recommendations':
+        return `${(d.recommendations||[]).length} prodotti raccomandati`;
+      default:
+        return raw.substring(0, 200);
+    }
+  } catch { return raw.substring(0, 200) + (raw.length > 200 ? '…' : ''); }
+}
+
+function tierCls(tier) {
+  if (!tier) return '';
+  const t = tier.toLowerCase();
+  if (t.includes('platinum')) return 'tier-platinum';
+  if (t.includes('gold')) return 'tier-gold';
+  if (t.includes('silver')) return 'tier-silver';
+  if (t.includes('bronze')) return 'tier-bronze';
+  return '';
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  document.getElementById('root').innerHTML = html();
+  bind();
+}
+
+function html() {
+  return `<div class="app">${header()}<main>${sidebar()}${content()}</main></div>`;
+}
+
+function header() {
+  return `<header>
+    <div class="logo"><div class="logo-dot"></div>Customer Profile Agent</div>
+    <span class="header-badge">FastAPI + LangChain + Claude</span>
+  </header>`;
+}
+
+function sidebar() {
+  const items = S.customers.map(c => {
+    const seg = (c.segment||'').toUpperCase();
+    const sel = S.selected?.id === c.id ? ' selected' : '';
+    return `<div class="customer-card${sel}" data-id="${c.id}">
+      <div class="card-name">${esc(c.name)}</div>
+      <div class="card-meta"><span class="card-id">${c.id}</span><span class="seg-badge seg-${seg}">${seg}</span></div>
+    </div>`;
+  }).join('');
+
+  const list = S.customers.length === 0
+    ? `<div style="color:var(--text3);font-size:13px">Nessun cliente.<br>
+        <span style="color:var(--accent);cursor:pointer" id="loadBtn">Carica lista →</span></div>`
+    : `<div class="customer-list">${items}</div>`;
+
+  const btn = S.running
+    ? `<div class="spinner"></div> Agente in esecuzione...`
+    : `▶ Analizza Profilo`;
+
+  return `<aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Agent Service URL</div>
+      <input class="api-url-input" id="apiUrl" type="text" value="${esc(S.apiUrl)}" />
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Clienti disponibili</div>
+      ${list}
+    </div>
+    <div class="sidebar-section">
+      <button class="run-btn ${S.running?'running':''}" id="runBtn"
+        ${!S.selected || S.running ? 'disabled' : ''}>${btn}</button>
+      ${!S.selected && !S.running ? `<div style="text-align:center;color:var(--text3);font-size:12px;margin-top:8px">Seleziona un cliente</div>` : ''}
+    </div>
+  </aside>`;
+}
+
+function content() {
+  const n = S.steps.length;
+  const cnt = n > 0 ? `<span class="tab-count ${S.tab==='steps'?'hi':''}">${n}</span>` : '';
+  const tabs = `<div class="tabs">
+    <div class="tab ${S.tab==='steps'?'active':''}" data-tab="steps">Esecuzione Agente${cnt}</div>
+    <div class="tab ${S.tab==='profile'?'active':''}" data-tab="profile">Profilo Cliente</div>
+  </div>`;
+  return `<div class="content-area">${tabs}<div class="tab-body">${S.tab==='steps'?stepsTab():profileTab()}</div></div>`;
+}
+
+function stepsTab() {
+  if (!S.steps.length && !S.running) {
+    return `<div class="empty-state">
+      <div class="empty-icon">🤖</div>
+      <p>Seleziona un cliente e avvia l'analisi</p>
+      <div class="empty-hint">L'agente eseguirà tool call multi-step in tempo reale</div>
+    </div>`;
+  }
+
+  const cards = S.steps.map((s, i) => {
+    const meta = TOOLS[s.tool] || { icon: '⚙️', label: s.tool };
+    const isLast = i === S.steps.length - 1;
+    const showLine = !isLast || S.running || S.thinking;
+    const dotCls = s.status === 'done' ? 'done' : s.status === 'error' ? 'error' : 'running';
+    const dotTxt = s.status === 'running' ? '⟳' : s.status === 'error' ? '✗' : String(i+1);
+    const statusTxt = s.status === 'done' ? '✓ completato' : s.status === 'error' ? '✗ errore' : '⟳ in corso...';
+    const parallel = s.parallel ? `<span class="step-parallel-tag">⚡ parallelo</span>` : '';
+    const dur = s.duration != null ? `<span class="step-duration">${s.duration}ms</span>` : '';
+    const outCls = s.status === 'error' ? 'err' : 'ok';
+    const outRow = s.result != null ? `
+      <div class="step-row">
+        <div class="step-row-key">output</div>
+        <div class="step-row-val ${outCls}">${esc(fmtResult(s.tool, s.result))}</div>
+      </div>` : '';
+
+    return `<div class="step-card">
+      <div class="step-indicator">
+        <div class="step-dot ${dotCls}">${dotTxt}</div>
+        ${showLine ? '<div class="step-line"></div>' : ''}
+      </div>
+      <div class="step-body">
+        <div class="step-header">
+          <span class="step-icon">${meta.icon}</span>
+          <span class="step-label">${meta.label}</span>
+          <span class="step-tool-tag">${s.tool}</span>
+          ${parallel}
+          ${dur}
+          <span class="step-status ${s.status}">${statusTxt}</span>
+        </div>
+        <div class="step-box">
+          <div class="step-row">
+            <div class="step-row-key">input</div>
+            <div class="step-row-val">${esc(fmtArgs(s.tool, s.args))}</div>
+          </div>
+          ${outRow}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const thinking = S.thinking ? `<div class="thinking-card">
+    <div class="thinking-dots">
+      <div class="thinking-dot"></div>
+      <div class="thinking-dot"></div>
+      <div class="thinking-dot"></div>
+    </div>
+    Claude sta elaborando...
+  </div>` : '';
+
+  return `<div class="step-list">${cards}${thinking}</div>`;
+}
+
+function profileTab() {
+  if (!S.profile) {
+    return `<div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <p>Il profilo apparirà qui al termine dell'analisi</p>
+    </div>`;
+  }
+
+  const p  = S.profile.profile || {};
+  const ins = S.profile.insights || {};
+  const personal = p.personal || {};
+  const orders   = p.orders   || {};
+  const loyalty  = p.loyalty  || {};
+  const support  = p.support  || {};
+  const recs     = p.recommendations || [];
+  const c = S.selected;
+  const initials = c ? c.name.split(' ').map(n=>n[0]).join('') : '??';
+
+  const loyaltyPts  = parseInt(loyalty.points) || 0;
+  const ptsNeeded   = parseInt(loyalty.points_needed) || 0;
+  const loyaltyPct  = ptsNeeded > 0 ? Math.min(100, Math.round(loyaltyPts/(loyaltyPts+ptsNeeded)*100)) : 100;
+
+  const churnRaw = (ins.churn_risk||'').toLowerCase();
+  const churnCls = churnRaw==='low'?'churn-low':churnRaw==='medium'?'churn-medium':'churn-high';
+  const churnLbl = churnRaw==='low'?'Basso':churnRaw==='medium'?'Medio':churnRaw==='high'?'Alto':v(ins.churn_risk);
+
+  const eng = Math.min(100, parseInt(ins.engagement_score)||0);
+  const elapsed = S.stats ? (S.stats.elapsed_ms/1000).toFixed(1) : '—';
+  const toolCount = S.steps.filter(s=>s.status==='done').length;
+  const seg = (personal.segment||c?.segment||'').toUpperCase();
+
+  const recsHtml = recs.length > 0
+    ? recs.map((r,i)=>{
+        const pct = Math.round((r.score||0)*100);
+        return `<div class="rec-item">
+          <div class="rec-rank">#${i+1}</div>
+          <div class="rec-name">${esc(v(r.name))}</div>
+          <div class="rec-price">${eur(r.price)}</div>
+          <div class="rec-score-wrap">
+            <div class="rec-track"><div class="rec-fill" style="width:${pct}%"></div></div>
+            <div class="rec-pct">${pct}%</div>
+          </div>
+        </div>`;
+      }).join('')
+    : `<div style="color:var(--text3);font-size:13px;padding:6px 0">Nessuna raccomandazione disponibile</div>`;
+
+  return `<div class="profile-wrap">
+    <div class="exec-bar">
+      <div class="exec-stat"><div class="exec-stat-label">Tool Calls</div><div class="exec-stat-value">${toolCount}</div></div>
+      <div class="exec-stat"><div class="exec-stat-label">Tempo totale</div><div class="exec-stat-value">${elapsed}s</div></div>
+      <div class="exec-stat"><div class="exec-stat-label">Stato</div><div class="exec-stat-value" style="color:var(--green)">✓ completato</div></div>
+    </div>
+
+    <div class="profile-header">
+      <div class="p-avatar">${initials}</div>
+      <div style="flex:1">
+        <div class="p-name">${esc(v(personal.nome, c?.name))}</div>
+        <div class="p-sub">${v(S.profile.customer_id)} · cliente dal ${v(personal.since,'').substring(0,4)||'—'}</div>
+        <div class="p-contacts">
+          ${personal.email?`<div class="p-contact">✉️ ${esc(personal.email)}</div>`:''}
+          ${personal.phone?`<div class="p-contact">📱 ${esc(personal.phone)}</div>`:''}
+        </div>
+      </div>
+      <span class="seg-badge seg-${seg}">${seg||'—'}</span>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-box-icon">🛍️</div>
+        <div class="stat-box-value">${v(orders.total,'—')}</div>
+        <div class="stat-box-label">Ordini totali</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-icon">💰</div>
+        <div class="stat-box-value">${orders.total_spent?eur(orders.total_spent):'—'}</div>
+        <div class="stat-box-label">Spesa totale</div>
+      </div>
+      <div class="stat-box ${tierCls(loyalty.tier)}">
+        <div class="stat-box-icon">⭐</div>
+        <div class="stat-box-value">${v(loyalty.tier,'—')}</div>
+        <div class="stat-box-label">${v(loyalty.points,'—')} punti</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-icon">😊</div>
+        <div class="stat-box-value">${v(support.avg_rating,'—')}/5</div>
+        <div class="stat-box-label">Soddisfazione</div>
+      </div>
+    </div>
+
+    <div class="insights-card">
+      <div class="section-title">💡 Insights AI</div>
+      <div class="insights-metrics">
+        <div class="ins-metric">
+          <div class="ins-label">Churn Risk</div>
+          <div class="ins-value ${churnCls}">${churnLbl}</div>
+        </div>
+        <div class="ins-metric">
+          <div class="ins-label">Engagement</div>
+          <div class="ins-value" style="color:var(--accent)">${eng}/100</div>
+          <div class="eng-bar-track"><div class="eng-bar-fill" style="width:${eng}%"></div></div>
+        </div>
+        <div class="ins-metric">
+          <div class="ins-label">LTV Stima</div>
+          <div class="ins-value" style="font-size:13px;color:var(--text)">${esc(v(ins.ltv_estimate))}</div>
+        </div>
+      </div>
+      ${ins.summary?`<div class="ins-summary">${esc(ins.summary)}</div>`:''}
+    </div>
+
+    <div class="profile-grid">
+      <div class="p-section">
+        <div class="section-title">🛍️ Ordini</div>
+        <div class="info-row"><span class="info-key">Totale ordini</span><span class="info-val">${v(orders.total)}</span></div>
+        <div class="info-row"><span class="info-key">Ultimo ordine</span><span class="info-val">${v(orders.last_order_date)}</span></div>
+        <div class="info-row"><span class="info-key">Spesa totale</span><span class="info-val">${orders.total_spent?eur(orders.total_spent):'—'}</span></div>
+        <div class="info-row"><span class="info-key">Ordine medio</span><span class="info-val">${orders.avg_order_value?eur(orders.avg_order_value):'—'}</span></div>
+      </div>
+
+      <div class="p-section">
+        <div class="section-title">⭐ Fedeltà</div>
+        <div class="info-row"><span class="info-key">Tier attuale</span><span class="info-val">${v(loyalty.tier)}</span></div>
+        <div class="info-row"><span class="info-key">Punti</span><span class="info-val">${v(loyalty.points)}</span></div>
+        <div class="info-row"><span class="info-key">Riscattabili</span><span class="info-val">${v(loyalty.redeem_available)}</span></div>
+        <div class="info-row"><span class="info-key">Prossimo tier</span><span class="info-val">${v(loyalty.next_tier)} (−${v(loyalty.points_needed)} pt)</span></div>
+        <div class="loyalty-track"><div class="loyalty-fill" style="width:${loyaltyPct}%"></div></div>
+        <div class="loyalty-labels"><span>${v(loyalty.tier)}</span><span>${loyaltyPct}%</span><span>${v(loyalty.next_tier)}</span></div>
+      </div>
+
+      <div class="p-section">
+        <div class="section-title">🎧 Supporto</div>
+        <div class="info-row"><span class="info-key">Ticket totali</span><span class="info-val">${v(support.total_tickets)}</span></div>
+        <div class="info-row"><span class="info-key">Ticket aperti</span>
+          <span class="info-val" style="color:${parseInt(support.open_tickets)>0?'var(--yellow)':'var(--green)'}">${v(support.open_tickets)}</span></div>
+        <div class="info-row"><span class="info-key">Rating medio</span><span class="info-val">${v(support.avg_rating)}/5 ⭐</span></div>
+        <div class="info-row"><span class="info-key">Soddisfazione</span><span class="info-val">${v(support.satisfaction_level)}</span></div>
+      </div>
+
+      <div class="p-section">
+        <div class="section-title">👤 Anagrafica</div>
+        <div class="info-row"><span class="info-key">Nome</span><span class="info-val">${esc(v(personal.nome,c?.name))}</span></div>
+        <div class="info-row"><span class="info-key">Email</span><span class="info-val" style="font-size:12px">${esc(v(personal.email))}</span></div>
+        <div class="info-row"><span class="info-key">Telefono</span><span class="info-val">${esc(v(personal.phone))}</span></div>
+        <div class="info-row"><span class="info-key">Segmento</span><span class="info-val">${esc(v(personal.segment,c?.segment))}</span></div>
+        <div class="info-row"><span class="info-key">Cliente dal</span><span class="info-val">${esc(v(personal.since))}</span></div>
+      </div>
+    </div>
+
+    <div class="p-section">
+      <div class="section-title">🎯 Prodotti Raccomandati</div>
+      <div class="rec-list">${recsHtml}</div>
+    </div>
+  </div>`;
+}
+
+// ── Handlers ──────────────────────────────────────────────────────────────────
+function bind() {
+  const ui = document.getElementById('apiUrl');
+  if (ui) ui.addEventListener('change', () => { S.apiUrl = ui.value.trim(); localStorage.setItem('apiUrl', S.apiUrl); });
+
+  const lb = document.getElementById('loadBtn');
+  if (lb) lb.addEventListener('click', loadCustomers);
+
+  document.querySelectorAll('.customer-card').forEach(el =>
+    el.addEventListener('click', () => { S.selected = S.customers.find(c=>c.id===el.dataset.id)||null; render(); })
+  );
+  document.querySelectorAll('.tab').forEach(el =>
+    el.addEventListener('click', () => { S.tab = el.dataset.tab; render(); })
+  );
+  const rb = document.getElementById('runBtn');
+  if (rb) rb.addEventListener('click', runAgent);
+}
+
+// ── API ───────────────────────────────────────────────────────────────────────
+async function loadCustomers() {
+  try {
+    const r = await fetch(`${S.apiUrl}/customers`);
+    const d = await r.json();
+    S.customers = d.available_customers || [];
+    render();
+  } catch(e) { alert('Impossibile raggiungere il servizio:\n' + e.message); }
+}
+
+function runAgent() {
+  if (!S.selected || S.running) return;
+  if (S.es) { S.es.close(); S.es = null; }
+
+  S.running = true; S.thinking = false;
+  S.steps = []; S.profile = null; S.stats = null;
+  S.tab = 'steps';
+  render();
+
+  const url = `${S.apiUrl}/profile/stream?customer_id=${encodeURIComponent(S.selected.id)}`;
+  const es = new EventSource(url);
+  S.es = es;
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+
+    if (ev.type === 'start' || ev.type === 'thinking') {
+      S.thinking = true;
+      render();
+    }
+    else if (ev.type === 'tool_start') {
+      S.thinking = false;
+      S.steps.push({ tool: ev.tool, args: ev.args||{}, result: null, status: 'running', parallel: !!ev.parallel, iteration: ev.iteration, startTs: Date.now(), duration: null });
+      render();
+    }
+    else if (ev.type === 'tool_done') {
+      for (let i = S.steps.length-1; i >= 0; i--) {
+        if (S.steps[i].tool === ev.tool && S.steps[i].status === 'running') {
+          S.steps[i].result = ev.result;
+          S.steps[i].status = 'done';
+          S.steps[i].duration = Date.now() - S.steps[i].startTs;
+          break;
+        }
+      }
+      render();
+    }
+    else if (ev.type === 'complete') {
+      S.running = false; S.thinking = false;
+      S.profile = ev.profile;
+      S.stats = { elapsed_ms: ev.elapsed_ms };
+      es.close(); S.es = null;
+      render();
+      if (ev.profile) setTimeout(() => { S.tab = 'profile'; render(); }, 700);
+    }
+    else if (ev.type === 'error') {
+      S.running = false; S.thinking = false;
+      S.steps.push({ tool: 'ERRORE', args: {}, result: ev.message, status: 'error', parallel: false });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+
+  es.onerror = () => {
+    if (S.running) {
+      S.running = false; S.thinking = false;
+      S.steps.push({ tool: 'CONNECTION ERROR', args: {}, result: 'Connessione SSE interrotta', status: 'error', parallel: false });
+      es.close(); S.es = null;
+      render();
+    }
+  };
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+render();
+loadCustomers();
+</script>
+</body>
+</html>
