@@ -207,7 +207,7 @@ const TOOL_WRITE = new Set(['create_reorder','send_payment_reminder']);
 
 // ── State ──────────────────────────────────────────────────────────────────────
 const S = {
-  apiUrl: localStorage.getItem('enterpriseApiUrl') || 'http://localhost:8004',
+  apiUrl: localStorage.getItem('enterpriseApiUrl') || ('http://' + window.location.hostname + ':8004'),
   scenarios: [],
   selected: null,     // scenario object
   customMode: false,  // true = usa custom query

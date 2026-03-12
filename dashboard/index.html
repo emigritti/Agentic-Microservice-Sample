@@ -202,7 +202,7 @@ const POCS = [
     title: 'Customer Profile Agent',
     hex: '#4f8ef7',
     port: 3000,
-    url: 'http://localhost:3000',
+    url: 'http://' + window.location.hostname + ':3000',
     description: "L'agente costruisce un profilo cliente completo interrogando in parallelo fino a 5 microservizi nello stesso step. <code>asyncio.gather</code> riduce la latenza da O(n) a O(1) rispetto all'esecuzione sequenziale.",
     tags: ['asyncio.gather', 'parallel tools', 'agentic loop', 'SSE streaming', 'LangChain'],
     refs: [
@@ -217,7 +217,7 @@ const POCS = [
     title: 'Refund Agent',
     hex: '#a259f7',
     port: 3001,
-    url: 'http://localhost:3001',
+    url: 'http://' + window.location.hostname + ':3001',
     description: "Dato un obiettivo di alto livello, l'agente scompone autonomamente il compito in sotto-task sequenziali, decide se proseguire o fermarsi in base all'esito di ogni step, e gestisce happy e unhappy flow.",
     tags: ['task decomposition', 'conditional flow', 'ReAct', 'reasoning', 'SSE'],
     refs: [
@@ -232,7 +232,7 @@ const POCS = [
     title: 'Self-Heal Agent',
     hex: '#f74f6e',
     port: 3003,
-    url: 'http://localhost:3003',
+    url: 'http://' + window.location.hostname + ':3003',
     description: 'Fault injection controllata su 5 modalità di errore (retry 503, legacy fallback, warehouse parziale, dati corrotti, sistema down). L\'agente rileva automaticamente il tipo di anomalia e applica la strategia di correzione appropriata.',
     tags: ['fault injection', 'retry logic', 'fallback', 'anomaly detection', 'self-healing'],
     refs: [
@@ -247,7 +247,7 @@ const POCS = [
     title: 'Enterprise Agent',
     hex: '#2dce89',
     port: 3002,
-    url: 'http://localhost:3002',
+    url: 'http://' + window.location.hostname + ':3002',
     description: "L'agente seleziona autonomamente tra 8 tool su 4 sistemi aziendali (Inventory, HR, CRM, Finance). Chiama tool in parallelo quando indipendenti, in sequenza quando dipendenti, incluse operazioni di scrittura.",
     tags: ['tool selection', 'multi-system', 'parallel+sequential', 'write ops', 'LangChain'],
     refs: [
@@ -262,7 +262,7 @@ const POCS = [
     title: 'Audit Agent',
     hex: '#f5a623',
     port: 3004,
-    url: 'http://localhost:3004',
+    url: 'http://' + window.location.hostname + ':3004',
     description: "Approvazione note spese con Extended Thinking di Claude: il processo di ragionamento interno viene reso visibile e persistito in un audit trail consultabile. Ogni decisione è tracciabile con thinking blocks completi.",
     tags: ['extended thinking', 'audit trail', 'observability', 'GDPR compliance', 'adaptive thinking'],
     refs: [
@@ -277,7 +277,7 @@ const POCS = [
     title: 'HITL Agent',
     hex: '#d97706',
     port: 3005,
-    url: 'http://localhost:3005',
+    url: 'http://' + window.location.hostname + ':3005',
     description: 'Hard guardrail (DELETE bloccato, max exec time), soft guardrail con pausa HITL (PII, bulk write, export) e advisory (payload grande). Il flusso di approvazione avviene tramite WebSocket: agente in pausa finché l\'operatore decide.',
     tags: ['guardrails', 'HITL', 'WebSocket', 'asyncio.Event', 'PII', 'hard/soft/advisory'],
     refs: [

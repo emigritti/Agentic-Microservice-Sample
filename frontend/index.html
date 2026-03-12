@@ -177,7 +177,7 @@ const TOOLS = {
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const S = {
-  apiUrl: localStorage.getItem('apiUrl') || 'http://localhost:8000',
+  apiUrl: localStorage.getItem('apiUrl') || ('http://' + window.location.hostname + ':8000'),
   customers: [],
   selected: null,
   tab: 'steps',

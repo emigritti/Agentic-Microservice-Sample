@@ -211,7 +211,7 @@ const TOOL_LABELS = {
 
 // ── State ──────────────────────────────────────────────────────────────────────
 const S = {
-  apiUrl: localStorage.getItem('selfhealApiUrl') || 'http://localhost:8006',
+  apiUrl: localStorage.getItem('selfhealApiUrl') || ('http://' + window.location.hostname + ':8006'),
   scenarios: [],
   selected: null,
   tab: 'execution',

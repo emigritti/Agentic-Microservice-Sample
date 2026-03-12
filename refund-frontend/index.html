@@ -207,7 +207,7 @@ const PLAN_STEPS = [
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const S = {
-  apiUrl: localStorage.getItem('refundApiUrl') || 'http://localhost:8002',
+  apiUrl: localStorage.getItem('refundApiUrl') || ('http://' + window.location.hostname + ':8002'),
   scenarios: [],
   selected: null,
   tab: 'execution',

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sed -i \"s|localStorage.getItem\\(''apiUrl''\\) || ''http://localhost:8000''|localStorage.getItem\\(''apiUrl''\\) || \\(''http://'' + window.location.hostname + '':8000''\\)|\" /c/Project/Agentic/Agentic-Microservice-Sample/frontend/index.html)",
+      "Bash(__NEW_LINE_7706186ea1293a04__ sed:*)",
+      "Bash(python3 -c \":*)",
+      "Bash(py --version)",
+      "Bash(py -c \":*)"
+    ]
+  }
+}

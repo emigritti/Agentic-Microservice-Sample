@@ -203,7 +203,7 @@ main{display:grid;grid-template-columns:240px 1fr 280px;height:calc(100vh - 56px
 <script>
 // ── State ─────────────────────────────────────────────────────────────────────
 const S = {
-  apiUrl: localStorage.getItem('auditApiUrl') || 'http://localhost:8008',
+  apiUrl: localStorage.getItem('auditApiUrl') || ('http://' + window.location.hostname + ':8008'),
   scenarios: [],
   selected: null,
   customMode: false,
